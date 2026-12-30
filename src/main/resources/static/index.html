@@ -196,6 +196,15 @@
         </section>
     </main>
 
+    <!-- Asked when the full set and separate mats for the same vehicle would both be in the cart -->
+    <dialog id="cart-dialog" class="dialog" aria-labelledby="cart-dialog-heading" aria-describedby="cart-dialog-text">
+        <h2 id="cart-dialog-heading"></h2>
+        <p id="cart-dialog-text"></p>
+        <div id="cart-dialog-actions" class="dialog-actions"></div>
+        <!-- Last in the markup so the main choice gets the focus first -->
+        <form method="dialog"><button class="dialog-close" aria-label="Close"><span aria-hidden="true">×</span></button></form>
+    </dialog>
+
     <div id="loader" class="loader">
         <div id="loader-car" aria-hidden="true"></div>
         <p id="loader-text" role="status"></p>

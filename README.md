@@ -100,6 +100,7 @@ The full list is in [`catalog.json`](src/main/resources/catalog.json).
 ### Cart
 - Each product has an **Add to cart** button, and the header shows the number of items. The cart page changes quantities, removes items and shows a subtotal.
 - The cart is saved in `localStorage` (`tuxmat.cart`) and survives a reload. Only the product code, vehicle and quantity are saved. Names and prices come from `/api/fit` each time, so an old cart never shows an old price.
+- If the Full Cabin Set for a vehicle is already in the cart, adding a mat it includes asks first. Adding the set when separate mats are in the cart offers to swap them for it. Cargo and trunk liners are not part of the set, so they are added straight away.
 - **Start over** clears the vehicle but keeps the cart. One cart can hold mats for several vehicles.
 
 ### Accessibility

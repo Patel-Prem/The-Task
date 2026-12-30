@@ -715,7 +715,7 @@
     }
 
     function renderFit(vehicle, fit) {
-        const cards = fit.products.map((product) => productCard(product, fit.layout, vehicle));
+        const cards = fit.products.map((product) => productCard(product, fit.layout, vehicle, fit.products));
         let selectedZone = null;
 
         const selectZone = (zone) => {
@@ -760,23 +760,23 @@
         return art;
     }
 
-    function productCard(product, layout, vehicle) {
+    function productCard(product, layout, vehicle, products) {
         const covers = joinWords(product.zones.map((zone) => ZONE_NAMES[zone].toLowerCase()));
         const add = el("button", "btn btn-primary btn-small", "Add to cart");
         add.type = "button";
         add.setAttribute("aria-label", `Add to cart: ${product.name}`);
         const inCart = el("span", "in-cart");
         const showQuantity = () => {
-            const quantity = cart.find((item) => sameItem(item, { sku: product.sku, vehicle }))?.quantity || 0;
+            const quantity = cartItem(product, vehicle)?.quantity || 0;
             inCart.textContent = quantity ? `${quantity} in cart` : "";
             add.disabled = quantity >= MAX_QUANTITY;
         };
-        add.addEventListener("click", () => {
-            addToCart(product, vehicle);
-            showQuantity();
-        });
+        add.addEventListener("click", () => addWithCheck(product, vehicle, products, () => {
+            // A swap changes other products too, so update every card
+            [...$("product-list").children].forEach((card) => card.showQuantity());
+        }));
         showQuantity();
-        return el("li", "product",
+        const card = el("li", "product",
             productArt(product, layout),
             el("div", "product-top",
                 el("h3", "", product.name),
@@ -784,6 +784,8 @@
             el("p", "", product.description),
             el("p", "product-zones", `Covers the ${covers}`),
             el("div", "product-actions", add, inCart));
+        card.showQuantity = showQuantity;
+        return card;
     }
 
     /* ---------- Cart ----------
@@ -850,6 +852,68 @@
         }
         saveCart();
         $("cart-status").textContent = `${product.name} added. ${countLabel(cartCount())} in your cart.`;
+    }
+
+    function cartItem(product, vehicle) {
+        return cart.find((item) => sameItem(item, { sku: product.sku, vehicle }));
+    }
+
+    /** True when the bigger product, such as the Full Cabin Set, covers everything the smaller one does. */
+    function includes(bigger, smaller) {
+        return bigger.zones.length > smaller.zones.length
+            && smaller.zones.every((zone) => bigger.zones.includes(zone));
+    }
+
+    /** Adds a product, but asks first when the cart already has mats for the same floor of the same vehicle. */
+    function addWithCheck(product, vehicle, products, onChange) {
+        const addNow = () => {
+            addToCart(product, vehicle);
+            onChange();
+        };
+        const set = products.find((other) => includes(other, product) && cartItem(other, vehicle));
+        const separate = cartItem(product, vehicle) ? []
+            : products.filter((other) => includes(product, other) && cartItem(other, vehicle));
+        const price = priceFormatter.format(product.price);
+
+        if (set) {
+            askAboutCart("You already have the full set",
+                `The ${set.name} for your ${vehicleName(vehicle)} is in your cart, and it includes the ${product.name}. `
+                    + `Do you still want to add the ${product.name} separately for ${price}?`,
+                [["Keep just the set"], ["Add it anyway", addNow]]);
+        } else if (separate.length) {
+            const names = joinWords(separate.map((other) => {
+                const { quantity } = cartItem(other, vehicle);
+                return quantity > 1 ? `${other.name} (${quantity})` : other.name;
+            }));
+            askAboutCart("You already have separate mats",
+                `Your cart has the ${names} for your ${vehicleName(vehicle)}. The ${product.name} (${price}) already covers the same floor. `
+                    + `Do you want to swap for the set?`,
+                [["Swap for the set", () => {
+                    cart = cart.filter((item) => !separate.some((other) => sameItem(item, { sku: other.sku, vehicle })));
+                    addToCart(product, vehicle);
+                    $("cart-status").textContent = `Swapped for the ${product.name}. ${countLabel(cartCount())} in your cart.`;
+                    onChange();
+                }], ["Add the set too", addNow]]);
+        } else {
+            addNow();
+        }
+    }
+
+    /** Choices are [label, action]. One without an action only closes, as do the close button, Escape and Back. */
+    function askAboutCart(heading, text, choices) {
+        const dialog = $("cart-dialog");
+        $("cart-dialog-heading").textContent = heading;
+        $("cart-dialog-text").textContent = text;
+        $("cart-dialog-actions").replaceChildren(...choices.map(([label, action], index) => {
+            const button = el("button", index === 0 ? "btn btn-primary" : "btn btn-quiet", label);
+            button.type = "button";
+            button.addEventListener("click", () => {
+                dialog.close();
+                action?.();
+            });
+            return button;
+        }));
+        dialog.showModal();
     }
 
     async function showCart() {
@@ -1092,6 +1156,7 @@
     });
     window.addEventListener("popstate", (event) => {
         if (!event.state?.screen) return;
+        $("cart-dialog").close();
         view = event.state;
         render(true);
     });
