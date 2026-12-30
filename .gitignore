@@ -21,3 +21,8 @@ bin/
 # OS files
 .DS_Store
 Thumbs.db
+
+# H2 local database
+data/
+*.mv.db
+*.trace.db
