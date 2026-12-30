@@ -1,12 +1,16 @@
-# Roadline Auto — Vehicle Floor Mat Selector
+# TuxMat vehicle selector (concept)
 
-A small vehicle selector web app for a car floor mat store. Customers pick their year, make, model, and (when fit depends on it) trim/seating to check coverage, view sample products, or submit an email request for uncovered or unlisted vehicles.
+A redesign of the TuxMat vehicle selector. Customers find their vehicle by year, make and model (plus trim or seating where it changes the fit), see sample mats that fit, or request a vehicle that isn't covered yet.
+
+**Live site:** <https://the-task.onrender.com/>
+
+This is a concept project with sample data. It is not an official TuxMat site and uses no TuxMat logos or photos.
 
 ## Stack
 
 - **Backend:** Java 17+, Spring Boot `4.2.1` (Spring Web MVC, Jackson 3, Spring Data JPA, Bean Validation), Maven with wrapper (`mvnw` / `mvnw.cmd`)
 - **Database:** File-based H2 locally (`./data/vehiclefit`), switchable to PostgreSQL via environment variables
-- **Frontend:** Plain HTML, CSS, and JavaScript served from `src/main/resources/static/` (no build step)
+- **Frontend:** Plain HTML, CSS, and JavaScript served from `src/main/resources/static/` (no build step), with Poppins from Google Fonts
 
 ## Setup & Running Locally
 
@@ -65,31 +69,49 @@ The full list is in [`catalog.json`](src/main/resources/catalog.json).
 
 | Try | What it shows |
 | --- | --- |
-| 2023 Tesla Model Y, `5-Seat` then `7-Seat` | Seating changes the products |
-| 2022 Ford F-150, `Regular Cab` then `SuperCrew` | One row of mats or two |
+| 2023 Tesla Model Y, `5-Seat` then `7-Seat` | Seating changes the cabin map and the products |
+| 2022 Ford F-150, `Regular Cab` then `SuperCrew` | One row or two, and a truck bed with no mat |
 | 2021 Toyota Camry | No trim step, because it wouldn't change the fit |
 | 2018 Smart Fortwo, 2022 Ferrari Roma, 2024 Lotus Emira | Not covered yet: request by email |
 | Search `crv 21` or `2022 f150 supercrew` | Short years, nicknames and trims |
+| Search `2018 rav4` | No match, with a request form that is already started |
 | VIN `5YJ3E1EA7KF317000` | Decodes to a 2019 Tesla Model 3 |
 
 ## Design Decisions
 
-- **Small, readable classes:** Each concern lives in a small class or Java `record` (`CatalogService`, `VehicleController`, `VehicleRequestController`, `VersionController`, `ValidationErrorHandler`, `ValidYear`, `VehicleRequest`, `VehicleRequestRepository`).
-- **Static JSON catalog:** Loaded once at startup with Jackson 3 (`tools.jackson.*`); trims are stored only where they change mat fit.
-- **Strict request validation:** `VehicleRequestDto` strips whitespace in its compact constructor (converting blank strings to `null`) before Bean Validation runs; `@ValidYear` enforces `1980` through `current year + 1`, and `@Email` requires a dot in the domain.
-- **Safe SQL column names:** Entity columns use `vehicle_year` and `vehicle_trim` to avoid reserved-word conflicts across H2 and PostgreSQL.
-- **Frontend safety & accessibility:** Zero build step; all API/user text is inserted via `textContent` (never `innerHTML`); SKUs are never shown; prices are labelled as sample prices; focus moves to the new screen's heading on transitions (not on initial load or restore); submit button disables while sending; failed loads offer a **Try again** button.
-- **Smart search & VIN decoding:** One combobox above the dropdowns supports quick catalog search (`2021 crv`, keyboard arrows/Enter/Escape) and 17-character VIN decoding via NHTSA's free vPIC API (called from the backend over `POST /api/vin` with a 4s connect/read timeout). Trim detection uses `ElectrificationLevel`, `FuelTypePrimary`/`FuelTypeSecondary`, `BodyCabType`, and `Seats` rather than relying on `Trim` alone, and returns `TRIM_REQUIRED` whenever unclear instead of guessing. VINs are never stored in the database, `localStorage`, or logs.
-- **Remembered vehicle (`localStorage`):** After a successful `/api/fit` check (covered or uncovered catalog vehicles), only `year`, `make`, `model`, and `trim` are saved under `roadline.selectedVehicle` (never products or email). On reload, the app shows a loading message, re-checks `/api/fit`, and restores the right screen without moving focus. **Change vehicle** clears the saved entry and resets the selector. Blocked storage, corrupt data, or a `400` response falls back to the selector (clearing corrupt/`400` entries); network or `5xx` errors keep the saved value and offer **Try again** and **Choose another vehicle**.
-- **`spring.jpa.open-in-view=false`:** Keeps database sessions scoped to repository operations rather than view rendering.
+### Finding a vehicle
+- **Two ways in.** One box takes a vehicle name or a VIN; the year, make and model lists sit right below it. Search and VIN results fill in those same lists, so there is only one flow to learn.
+- **Choices survive a change.** Changing the year keeps the make and model if they still exist. A make with a single model selects it automatically.
+- **Trim only when it matters.** Trims appear as buttons, and only for vehicles where they change the fit. If a VIN doesn't reveal the trim, the app asks instead of guessing.
+
+### Going back
+- Each screen is a browser history entry that carries the vehicle. The on-page **Back** button and the browser's Back button do the same thing and return with every choice filled in.
+- **Start over** is separate. It clears the remembered vehicle, and Back undoes the move to the empty selector.
+
+### My own ideas
+- **Cabin map.** The result screen draws the cabin from above using the chosen seating. Selecting a zone highlights the mats that fit it, and pointing at a product lights up the floor it covers. Zones are real buttons, so it works by keyboard and touch.
+- **Search that understands how people type**, and VIN lookup through the back end using NHTSA vPIC. VINs go in a `POST` body and are never stored or logged by this app.
+
+### Remembering the vehicle
+- Only year, make, model and trim are saved in `localStorage` (`tuxmat.selectedVehicle`), never the email. The fit is checked again on return, so old results are never shown.
+
+### Accessibility
+- Everything works with a keyboard. Focus moves to the new screen's heading, or to the first field with an error, and status changes are announced to screen readers.
+- Motion is limited to small colour changes and is turned off for people who prefer reduced motion.
+
+### Code
+- The catalog is one JSON file loaded at startup. Products are worked out from the cabin layout, so seating really does change the result.
+- API and user text is only ever inserted with `textContent`, never `innerHTML`.
+- Requests are validated on the server, and no endpoint lists saved emails.
 
 ## Known Limits
 
-- Mock catalog of 23 vehicles in `catalog.json` (not connected to a live inventory system). The "not covered" examples are makes I didn't find in TuxMat's own selector in December 2026.
-- Sample product names, prices, and pure-CSS mat shapes (not real product photos or pricing).
-- Local file-based H2 storage is lost on ephemeral container restarts unless `SPRING_DATASOURCE_URL` points to PostgreSQL.
-- No rate limiting or duplicate-request deduplication on `POST /api/requests`.
-- NHTSA vPIC occasionally omits seat counts (e.g. Honda Odyssey), in which case the app asks for trim/seating or opens the prefilled request form.
+- 23 sample vehicles, with sample products, prices and seat layouts.
+- The "not covered" examples are makes I didn't find in TuxMat's own selector in December 2026.
+- Requests are saved, but no email is sent.
+- The default H2 file database is lost when a container restarts. Set `SPRING_DATASOURCE_URL` to PostgreSQL to keep requests.
+- `POST /api/requests` has no rate limiting or duplicate check.
+- The automated tests cover the back end. The front end was checked by hand in a browser.
 
 ## AI Tools
 

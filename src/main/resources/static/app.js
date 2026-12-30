@@ -1,1093 +1,761 @@
 (() => {
-    const screens = {
-        selector: document.getElementById("selector-screen"),
-        trimStep: document.getElementById("trim-step-screen"),
-        result: document.getElementById("result-screen"),
-        request: document.getElementById("request-screen")
-    };
+    const $ = (id) => document.getElementById(id);
+    const STORAGE_KEY = "tuxmat.selectedVehicle";
+    const EMPTY_VEHICLE = { year: "", make: "", model: "", trim: "" };
+    const ZONE_NAMES = { row1: "Front row", row2: "Second row", row3: "Third row", cargo: "Cargo area", trunk: "Trunk" };
+    const priceFormatter = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 
-    const headings = {
-        selector: document.getElementById("selector-heading"),
-        trimStep: document.getElementById("trim-step-heading"),
-        result: document.getElementById("result-heading"),
-        request: document.getElementById("request-heading")
-    };
+    const screens = { selector: $("selector-screen"), result: $("result-screen"), request: $("request-screen") };
+    const headings = { selector: $("selector-heading"), result: $("result-heading"), request: $("request-heading") };
+    const selects = { year: $("year-select"), make: $("make-select"), model: $("model-select") };
+    const requestFields = { year: $("req-year"), make: $("req-make"), model: $("req-model"), trim: $("req-trim"), email: $("req-email") };
 
-    // Smart search / VIN elements
-    const smartForm = document.getElementById("smart-form");
-    const smartInput = document.getElementById("smart-input");
-    const smartListbox = document.getElementById("smart-listbox");
-    const decodeVinBtn = document.getElementById("decode-vin-btn");
-    const smartLoading = document.getElementById("smart-loading");
-    const smartError = document.getElementById("smart-error");
-    const smartErrorText = document.getElementById("smart-error-text");
+    /* ---------- Small helpers ---------- */
 
-    // Trim-only step elements
-    const trimStepSubtitle = document.getElementById("trim-step-subtitle");
-    const trimPlateYear = document.getElementById("trim-plate-year");
-    const trimPlateName = document.getElementById("trim-plate-name");
-    const trimStepForm = document.getElementById("trim-step-form");
-    const trimStepSelect = document.getElementById("trim-step-select");
-    const trimStepLoading = document.getElementById("trim-step-loading");
-    const trimStepError = document.getElementById("trim-step-error");
-    const trimStepErrorText = document.getElementById("trim-step-error-text");
-    const trimStepSubmitBtn = document.getElementById("trim-step-submit-btn");
-    const trimChangeBtn = document.getElementById("trim-change-btn");
+    // All text goes through textContent, so API and user text can never become markup
+    function el(tag, className, ...children) {
+        const node = document.createElement(tag);
+        if (className) node.className = className;
+        node.append(...children);
+        return node;
+    }
 
-    // Selector elements
-    const selectorForm = document.getElementById("selector-form");
-    const yearSelect = document.getElementById("year-select");
-    const makeSelect = document.getElementById("make-select");
-    const modelSelect = document.getElementById("model-select");
-    const trimGroup = document.getElementById("trim-group");
-    const trimSelect = document.getElementById("trim-select");
-    const checkFitBtn = document.getElementById("check-fit-btn");
-    const selectorLoading = document.getElementById("selector-loading");
-    const selectorError = document.getElementById("selector-error");
-    const selectorErrorText = document.getElementById("selector-error-text");
-    const selectorRetryBtn = document.getElementById("selector-retry-btn");
-    const selectorResetBtn = document.getElementById("selector-reset-btn");
-    const unlistedLink = document.getElementById("unlisted-link");
+    function toVehicle(source) {
+        return {
+            year: String(source.year ?? ""),
+            make: source.make || "",
+            model: source.model || "",
+            trim: source.trim || ""
+        };
+    }
 
-    // Result elements
-    const resultPlateYear = document.getElementById("result-plate-year");
-    const resultPlateName = document.getElementById("result-plate-name");
-    const resultPlateTrim = document.getElementById("result-plate-trim");
-    const productList = document.getElementById("product-list");
-    const resultChangeBtn = document.getElementById("result-change-btn");
+    function vehicleName(vehicle) {
+        return [vehicle.year, vehicle.make, vehicle.model, vehicle.trim].filter(Boolean).join(" ");
+    }
 
-    // Request screen elements
-    const requestSubtitle = document.getElementById("request-subtitle");
-    const requestPlate = document.getElementById("request-plate");
-    const requestPlateYear = document.getElementById("request-plate-year");
-    const requestPlateName = document.getElementById("request-plate-name");
-    const requestPlateTrim = document.getElementById("request-plate-trim");
-    const requestSuccess = document.getElementById("request-success");
-    const requestSuccessText = document.getElementById("request-success-text");
-    const requestForm = document.getElementById("request-form");
-    const unlistedFields = document.getElementById("unlisted-fields");
-    const reqYear = document.getElementById("req-year");
-    const reqMake = document.getElementById("req-make");
-    const reqModel = document.getElementById("req-model");
-    const reqTrim = document.getElementById("req-trim");
-    const reqEmail = document.getElementById("req-email");
-    const requestError = document.getElementById("request-error");
-    const requestErrorText = document.getElementById("request-error-text");
-    const notifyBtn = document.getElementById("notify-btn");
-    const requestChangeBtn = document.getElementById("request-change-btn");
-    const appVersion = document.getElementById("app-version");
+    function joinWords(words) {
+        return words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`;
+    }
 
-    const fieldErrors = {
-        year: document.getElementById("error-year"),
-        make: document.getElementById("error-make"),
-        model: document.getElementById("error-model"),
-        trim: document.getElementById("error-trim"),
-        email: document.getElementById("error-email")
-    };
+    function capitalize(word) {
+        return word.charAt(0).toUpperCase() + word.slice(1);
+    }
 
-    const priceFormatter = new Intl.NumberFormat("en-US", {
-        style: "currency",
-        currency: "USD"
-    });
+    /* ---------- API ---------- */
 
-    const STORAGE_KEY = "roadline.selectedVehicle";
+    const responseCache = new Map();
 
-    // Guard against out-of-order responses when selections change quickly
-    let optionsRequestId = 0;
-    let restoreRequestId = 0;
-    let searchRequestId = 0;
-    let searchTimer = null;
-    let searchResults = [];
-    let activeSuggestionIndex = -1;
-    let isDecodingVin = false;
-    let trimStepVehicle = null;
-    let lastRetryAction = null;
-    let requestMode = "unlisted";
-    let selectedVehicle = null;
-    let isSubmitting = false;
+    // Catalog answers don't change during a visit, so going back is instant
+    function getJson(url) {
+        if (!responseCache.has(url)) {
+            const pending = fetch(url).then((response) => {
+                if (!response.ok) {
+                    throw Object.assign(new Error("Request failed"), { status: response.status });
+                }
+                return response.json();
+            });
+            pending.catch(() => responseCache.delete(url));
+            responseCache.set(url, pending);
+        }
+        return responseCache.get(url);
+    }
+
+    function withParams(path, vehicle) {
+        const filled = Object.entries(vehicle).filter(([, value]) => value);
+        return filled.length ? `${path}?${new URLSearchParams(filled)}` : path;
+    }
+
+    const getOptions = (vehicle) => getJson(withParams("/api/options", vehicle));
+    const getFit = (vehicle) => getJson(withParams("/api/fit", vehicle));
+
+    function postJson(url, body) {
+        return fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body)
+        });
+    }
+
+    /* ---------- Remembered vehicle ---------- */
 
     function readSavedVehicle() {
         try {
-            const raw = window.localStorage.getItem(STORAGE_KEY);
-            if (!raw) return null;
-            const parsed = JSON.parse(raw);
-            if (!isValidSavedVehicle(parsed)) {
-                clearSavedVehicle();
-                return null;
-            }
-            return {
-                year: parsed.year,
-                make: parsed.make,
-                model: parsed.model,
-                trim: parsed.trim || ""
-            };
+            const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+            const valid = saved && /^\d{4}$/.test(saved.year) && typeof saved.make === "string" && saved.make
+                && typeof saved.model === "string" && saved.model;
+            return valid ? toVehicle(saved) : null;
         } catch {
-            clearSavedVehicle();
             return null;
         }
     }
 
-    function isValidSavedVehicle(value) {
-        if (!value || typeof value !== "object" || Array.isArray(value)) {
-            return false;
-        }
-        const validYear = typeof value.year === "string" && /^\d+$/.test(value.year);
-        const validMake = typeof value.make === "string" && value.make.trim().length > 0;
-        const validModel = typeof value.model === "string" && value.model.trim().length > 0;
-        const validTrim = value.trim === undefined || value.trim === null || typeof value.trim === "string";
-        return validYear && validMake && validModel && validTrim;
-    }
-
     function saveVehicle(vehicle) {
         try {
-            window.localStorage.setItem(
-                STORAGE_KEY,
-                JSON.stringify({
-                    year: String(vehicle.year),
-                    make: vehicle.make,
-                    model: vehicle.model,
-                    trim: vehicle.trim || ""
-                })
-            );
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(vehicle));
         } catch {
-            // Storage blocked or full; ignore quietly
+            // Storage blocked or full: the selector still works, it just won't be remembered
         }
     }
 
     function clearSavedVehicle() {
         try {
-            window.localStorage.removeItem(STORAGE_KEY);
+            localStorage.removeItem(STORAGE_KEY);
         } catch {
-            // Storage blocked; ignore quietly
+            // Storage blocked
         }
     }
 
-    function showScreen(name, moveFocus = true) {
-        Object.entries(screens).forEach(([key, section]) => {
-            section.hidden = key !== name;
-        });
-        if (moveFocus) {
-            headings[name].focus();
-        }
+    /* ---------- Navigation ----------
+       Every screen is a browser history entry: { screen, vehicle, mode, depth }.
+       The Back button on the page and the browser's own Back therefore do the same thing,
+       and each entry carries the vehicle, so the choices are still there. */
+
+    let view = { screen: "selector", vehicle: EMPTY_VEHICLE, depth: 0 };
+
+    function updateCurrentView(changes) {
+        view = { ...view, ...changes };
+        history.replaceState(view, "");
     }
 
-    function setLoading(message) {
-        if (message) {
-            selectorLoading.textContent = message;
-            selectorLoading.hidden = false;
+    function goTo(next) {
+        view = { ...next, depth: view.depth + 1 };
+        history.pushState(view, "");
+        render(true);
+    }
+
+    function goBack() {
+        if (view.depth > 0) {
+            history.back();
         } else {
-            selectorLoading.textContent = "";
-            selectorLoading.hidden = true;
+            updateCurrentView({ screen: "selector" });
+            render(true);
         }
     }
 
-    function hideSelectorError() {
-        selectorError.hidden = true;
-        selectorErrorText.textContent = "";
-        selectorResetBtn.hidden = true;
-        lastRetryAction = null;
-    }
-
-    function showSelectorError(message, retryAction, showResetOption = false) {
-        selectorErrorText.textContent = message;
-        selectorResetBtn.hidden = !showResetOption;
-        selectorError.hidden = false;
-        lastRetryAction = retryAction;
-    }
-
-    function populateSelect(select, placeholder, items) {
-        select.textContent = "";
-        const first = document.createElement("option");
-        first.value = "";
-        first.textContent = placeholder;
-        select.appendChild(first);
-
-        items.forEach((item) => {
-            const option = document.createElement("option");
-            option.value = item;
-            option.textContent = item;
-            select.appendChild(option);
-        });
-    }
-
-    function resetFromMake() {
-        populateSelect(makeSelect, "Select make", []);
-        makeSelect.disabled = true;
-        resetFromModel();
-    }
-
-    function resetFromModel() {
-        populateSelect(modelSelect, "Select model", []);
-        modelSelect.disabled = true;
-        resetTrim();
-    }
-
-    function resetTrim() {
-        populateSelect(trimSelect, "Select trim or seating", []);
-        trimSelect.disabled = true;
-        trimGroup.hidden = true;
-        checkFitBtn.disabled = true;
-    }
-
-    function renderPlate(yearEl, nameEl, trimEl, vehicle) {
-        yearEl.textContent = String(vehicle.year);
-        nameEl.textContent = `${vehicle.make} ${vehicle.model}`;
-        if (vehicle.trim) {
-            trimEl.textContent = vehicle.trim;
-            trimEl.hidden = false;
-        } else {
-            trimEl.textContent = "";
-            trimEl.hidden = true;
-        }
-    }
-
-    async function fetchOptions(params) {
-        const query = new URLSearchParams(params);
-        const url = query.toString() ? `/api/options?${query}` : "/api/options";
-        const response = await fetch(url);
-        if (!response.ok) {
-            throw new Error("Could not load vehicle options.");
-        }
-        return response.json();
-    }
-
-    async function loadYears() {
-        const requestId = ++optionsRequestId;
-        hideSelectorError();
-        setLoading("Loading years…");
-        populateSelect(yearSelect, "Select year", []);
-        yearSelect.disabled = true;
-        resetFromMake();
-
-        try {
-            const years = await fetchOptions({});
-            if (requestId !== optionsRequestId) return;
-            populateSelect(yearSelect, "Select year", years);
-            yearSelect.disabled = false;
-        } catch {
-            if (requestId !== optionsRequestId) return;
-            showSelectorError("Couldn't load vehicle years. Check your connection and try again.", loadYears);
-        } finally {
-            if (requestId === optionsRequestId) {
-                setLoading("");
-            }
-        }
-    }
-
-    async function loadMakes(year) {
-        const requestId = ++optionsRequestId;
-        hideSelectorError();
-        setLoading("Loading makes…");
-        resetFromMake();
-
-        try {
-            const makes = await fetchOptions({ year });
-            if (requestId !== optionsRequestId) return;
-            populateSelect(makeSelect, "Select make", makes);
-            makeSelect.disabled = false;
-        } catch {
-            if (requestId !== optionsRequestId) return;
-            showSelectorError("Couldn't load makes for that year. Please try again.", () => loadMakes(year));
-        } finally {
-            if (requestId === optionsRequestId) {
-                setLoading("");
-            }
-        }
-    }
-
-    async function loadModels(year, make) {
-        const requestId = ++optionsRequestId;
-        hideSelectorError();
-        setLoading("Loading models…");
-        resetFromModel();
-
-        try {
-            const models = await fetchOptions({ year, make });
-            if (requestId !== optionsRequestId) return;
-            populateSelect(modelSelect, "Select model", models);
-            modelSelect.disabled = false;
-        } catch {
-            if (requestId !== optionsRequestId) return;
-            showSelectorError("Couldn't load models for that selection. Please try again.", () => loadModels(year, make));
-        } finally {
-            if (requestId === optionsRequestId) {
-                setLoading("");
-            }
-        }
-    }
-
-    async function loadTrims(year, make, model) {
-        const requestId = ++optionsRequestId;
-        hideSelectorError();
-        setLoading("Checking trim options…");
-        resetTrim();
-
-        try {
-            const trims = await fetchOptions({ year, make, model });
-            if (requestId !== optionsRequestId) return;
-            if (trims.length > 0) {
-                populateSelect(trimSelect, "Select trim or seating", trims);
-                trimSelect.disabled = false;
-                trimGroup.hidden = false;
-                checkFitBtn.disabled = true;
-            } else {
-                checkFitBtn.disabled = false;
-            }
-        } catch {
-            if (requestId !== optionsRequestId) return;
-            showSelectorError("Couldn't load trim options. Please try again.", () => loadTrims(year, make, model));
-        } finally {
-            if (requestId === optionsRequestId) {
-                setLoading("");
-            }
-        }
-    }
-
-    function createMatGraphic(sku) {
-        const stage = document.createElement("div");
-        stage.className = "mat-stage";
-        stage.setAttribute("aria-hidden", "true");
-
-        if (sku === "MAT-AW-001") {
-            const front = document.createElement("div");
-            front.className = "mat-shape mat-pair-front";
-            const rear = document.createElement("div");
-            rear.className = "mat-shape mat-pair-rear";
-            stage.appendChild(front);
-            stage.appendChild(rear);
-        } else if (sku === "MAT-CL-002") {
-            const cargo = document.createElement("div");
-            cargo.className = "mat-shape mat-cargo";
-            stage.appendChild(cargo);
-        } else {
-            const generic = document.createElement("div");
-            generic.className = "mat-shape mat-generic";
-            stage.appendChild(generic);
-        }
-
-        return stage;
-    }
-
-    function renderProducts(products) {
-        productList.textContent = "";
-
-        products.forEach((product) => {
-            const card = document.createElement("article");
-            card.className = "product-card";
-
-            card.appendChild(createMatGraphic(product.sku));
-
-            const info = document.createElement("div");
-            info.className = "product-info";
-
-            const name = document.createElement("h3");
-            name.className = "product-name";
-            name.textContent = product.name;
-
-            const priceRow = document.createElement("div");
-            priceRow.className = "product-price-row";
-
-            const price = document.createElement("span");
-            price.className = "product-price";
-            price.textContent = priceFormatter.format(product.price);
-
-            const sampleLabel = document.createElement("span");
-            sampleLabel.className = "sample-label";
-            sampleLabel.textContent = "Sample price";
-
-            priceRow.appendChild(price);
-            priceRow.appendChild(sampleLabel);
-            info.appendChild(name);
-            info.appendChild(priceRow);
-            card.appendChild(info);
-            productList.appendChild(card);
-        });
-    }
-
-    function buildFitParams(vehicle) {
-        const params = new URLSearchParams({
-            year: vehicle.year,
-            make: vehicle.make,
-            model: vehicle.model
-        });
-        if (vehicle.trim) {
-            params.set("trim", vehicle.trim);
-        }
-        return params;
-    }
-
-    function showFitResult(vehicle, data, moveFocus = true) {
-        if (data.covered) {
-            renderPlate(resultPlateYear, resultPlateName, resultPlateTrim, vehicle);
-            renderProducts(data.products || []);
-            showScreen("result", moveFocus);
-        } else {
-            openRequestScreen("not-covered", vehicle, moveFocus);
-        }
-    }
-
-    async function checkFit() {
-        const vehicle = {
-            year: yearSelect.value,
-            make: makeSelect.value,
-            model: modelSelect.value,
-            trim: trimGroup.hidden ? "" : trimSelect.value
-        };
-
-        hideSelectorError();
-        setLoading("Checking fit…");
-        checkFitBtn.disabled = true;
-
-        try {
-            const response = await fetch(`/api/fit?${buildFitParams(vehicle)}`);
-            if (!response.ok) {
-                throw new Error("Could not check vehicle fit.");
-            }
-            const data = await response.json();
-            saveVehicle(vehicle);
-            showFitResult(vehicle, data, true);
-        } catch {
-            showSelectorError("Couldn't check fit right now. Please try again.", checkFit);
-        } finally {
-            setLoading("");
-            const readyForFit =
-                Boolean(yearSelect.value && makeSelect.value && modelSelect.value) &&
-                (trimGroup.hidden || Boolean(trimSelect.value));
-            checkFitBtn.disabled = !readyForFit;
-        }
-    }
-
-    async function restoreSavedVehicle() {
-        const saved = readSavedVehicle();
-        if (!saved) {
-            loadYears();
-            return;
-        }
-
-        const requestId = ++restoreRequestId;
-        hideSelectorError();
-        setLoading("Restoring your saved vehicle…");
-        yearSelect.disabled = true;
-        resetFromMake();
-
-        try {
-            const response = await fetch(`/api/fit?${buildFitParams(saved)}`);
-            if (requestId !== restoreRequestId) return;
-
-            if (response.status === 400) {
-                clearSavedVehicle();
-                setLoading("");
-                loadYears();
-                return;
-            }
-
-            if (!response.ok) {
-                throw new Error("Restore failed.");
-            }
-
-            const data = await response.json();
-            if (requestId !== restoreRequestId) return;
-            setLoading("");
-            showFitResult(saved, data, false);
-        } catch {
-            if (requestId !== restoreRequestId) return;
-            setLoading("");
-            showSelectorError(
-                "Couldn't restore your saved vehicle. Check your connection and try again.",
-                restoreSavedVehicle,
-                true
-            );
-        }
-    }
-
-    function changeVehicle() {
-        restoreRequestId++;
+    function startOver() {
         clearSavedVehicle();
-        hideSmartError();
-        setSmartLoading("");
-        closeSuggestions();
-        smartInput.value = "";
-        decodeVinBtn.hidden = true;
-        showScreen("selector", true);
-        loadYears();
+        goTo({ screen: "selector", vehicle: EMPTY_VEHICLE });
     }
 
-    function setSmartLoading(message) {
-        if (message) {
-            smartLoading.textContent = message;
-            smartLoading.hidden = false;
+    function render(moveFocus) {
+        clearSmartSearch();
+        Object.entries(screens).forEach(([name, section]) => {
+            section.hidden = name !== view.screen;
+        });
+        if (view.screen === "selector") {
+            fillSelector(view.vehicle);
+        } else if (view.screen === "result") {
+            showResult(view.vehicle);
         } else {
-            smartLoading.textContent = "";
-            smartLoading.hidden = true;
+            showRequest(view.vehicle, view.mode);
+        }
+        if (moveFocus) {
+            window.scrollTo(0, 0);
+            headings[view.screen].focus();
         }
     }
 
-    function hideSmartError() {
-        smartError.hidden = true;
-        smartErrorText.textContent = "";
+    /** Checks the fit, remembers the vehicle and opens the matching screen. Throws if the check fails. */
+    async function openFit(vehicle) {
+        const startedFrom = view;
+        const fit = await getFit(vehicle);
+        if (view.screen !== startedFrom.screen || view.depth !== startedFrom.depth) return;
+        saveVehicle(vehicle);
+        updateCurrentView({ vehicle });
+        goTo(fit.covered
+            ? { screen: "result", vehicle }
+            : { screen: "request", mode: "not-covered", vehicle });
     }
 
-    function showSmartError(message) {
-        smartErrorText.textContent = message;
-        smartError.hidden = false;
+    /* ---------- Selector ---------- */
+
+    let selectorRun = 0;
+    let retrySelector = null;
+
+    function setOptions(select, placeholder, items, value) {
+        const current = [...select.options].slice(1).map((option) => option.value);
+        // Leave an unchanged list alone so a keyboard user keeps their place in it
+        if (current.join("|") !== items.join("|")) {
+            select.replaceChildren(new Option(placeholder, ""), ...items.map((item) => new Option(item, item)));
+        }
+        select.value = value;
+        select.disabled = items.length === 0;
     }
 
-    function cleanVin(raw) {
-        return raw.replace(/\s+/g, "").toUpperCase();
+    function showSelectorError(message, retry) {
+        $("selector-error-text").textContent = message;
+        $("selector-error").hidden = false;
+        retrySelector = retry;
     }
 
-    function looksLikeVin(raw) {
-        return /^[A-Za-z0-9]{17}$/.test(raw.replace(/\s+/g, ""));
+    /**
+     * Loads each list and keeps every choice that is still valid, so changing only the year
+     * doesn't throw away the make and model.
+     */
+    async function fillSelector(wanted) {
+        const run = ++selectorRun;
+        const choice = { ...EMPTY_VEHICLE };
+        $("selector-error").hidden = true;
+        $("check-fit-btn").disabled = true;
+        const slow = setTimeout(() => {
+            $("selector-status").textContent = "Loading vehicles…";
+        }, 300);
+
+        try {
+            for (const step of ["year", "make", "model"]) {
+                const ready = step === "year" || (step === "make" ? choice.year : choice.make);
+                const items = ready ? await getOptions(choice) : [];
+                if (run !== selectorRun) return;
+                if (items.includes(wanted[step])) {
+                    choice[step] = wanted[step];
+                } else if (step === "model" && items.length === 1) {
+                    choice.model = items[0];
+                }
+                setOptions(selects[step], capitalize(step), items, choice[step]);
+            }
+
+            const trims = choice.model ? await getOptions(choice) : [];
+            if (run !== selectorRun) return;
+            if (trims.includes(wanted.trim)) {
+                choice.trim = wanted.trim;
+            }
+            showTrims(trims, choice.trim);
+            updateCurrentView({ vehicle: choice });
+            $("check-fit-btn").disabled = !choice.model || (trims.length > 0 && !choice.trim);
+        } catch {
+            if (run !== selectorRun) return;
+            showSelectorError("Couldn't load the vehicle list. Check your connection and try again.", () => fillSelector(wanted));
+        } finally {
+            clearTimeout(slow);
+            if (run === selectorRun) {
+                $("selector-status").textContent = "";
+            }
+        }
+    }
+
+    function showTrims(trims, selected) {
+        $("trim-group").hidden = trims.length === 0;
+        $("trim-options").replaceChildren(...trims.map((trim) => {
+            const radio = el("input");
+            radio.type = "radio";
+            radio.name = "trim";
+            radio.value = trim;
+            radio.checked = trim === selected;
+            return el("label", "pill", radio, el("span", "", trim));
+        }));
+    }
+
+    async function submitSelector(event) {
+        event.preventDefault();
+        const button = $("check-fit-btn");
+        if (button.disabled) return;
+        button.disabled = true;
+        $("selector-error").hidden = true;
+        try {
+            await openFit(view.vehicle);
+        } catch {
+            showSelectorError("Couldn't check the fit. Check your connection and try again.", () => $("selector-form").requestSubmit());
+        } finally {
+            button.disabled = false;
+        }
+    }
+
+    /* ---------- Quick search and VIN ---------- */
+
+    const smartInput = $("smart-input");
+    const listbox = $("smart-listbox");
+    let searchRun = 0;
+    let searchTimer = null;
+    let searchResults = [];
+    let activeIndex = -1;
+
+    // 17 characters ending in digits. With spaces it must also avoid I, O and Q, which VINs never use,
+    // otherwise "2022 hyundai tucson" would count as a VIN.
+    function looksLikeVin(text) {
+        const trimmed = text.trim();
+        const compact = trimmed.replace(/\s+/g, "");
+        return /^[a-z0-9]{13}\d{4}$/i.test(compact) && (!/\s/.test(trimmed) || !/[ioq]/i.test(compact));
     }
 
     function closeSuggestions() {
         searchResults = [];
-        activeSuggestionIndex = -1;
-        smartListbox.textContent = "";
-        smartListbox.hidden = true;
+        activeIndex = -1;
+        listbox.replaceChildren();
+        listbox.hidden = true;
         smartInput.setAttribute("aria-expanded", "false");
         smartInput.removeAttribute("aria-activedescendant");
     }
 
-    function setActiveSuggestion(index) {
-        const items = smartListbox.querySelectorAll(".suggestion-item");
-        items.forEach((el, i) => {
-            const active = i === index;
-            el.classList.toggle("is-active", active);
-            el.setAttribute("aria-selected", active ? "true" : "false");
-            if (active) {
-                smartInput.setAttribute("aria-activedescendant", el.id);
-                if (typeof el.scrollIntoView === "function") {
-                    el.scrollIntoView({ block: "nearest" });
-                }
-            }
-        });
-        activeSuggestionIndex = index;
-        if (index < 0) {
-            smartInput.removeAttribute("aria-activedescendant");
-        }
+    function clearSmartMessages() {
+        $("smart-status").textContent = "";
+        $("smart-error").hidden = true;
+        $("smart-request-btn").hidden = true;
     }
 
-    function renderSuggestions(results) {
-        searchResults = results;
-        activeSuggestionIndex = -1;
-        smartListbox.textContent = "";
-        smartInput.removeAttribute("aria-activedescendant");
+    function clearSmartSearch() {
+        searchRun++;
+        clearTimeout(searchTimer);
+        smartInput.value = "";
+        $("decode-vin-btn").hidden = true;
+        closeSuggestions();
+        clearSmartMessages();
+    }
 
-        if (results.length === 0) {
-            closeSuggestions();
-            return;
-        }
+    function showSmartError(message) {
+        $("smart-error").textContent = message;
+        $("smart-error").hidden = false;
+    }
 
-        results.forEach((item, index) => {
-            const li = document.createElement("li");
-            li.id = `smart-option-${index}`;
-            li.className = "suggestion-item";
-            li.setAttribute("role", "option");
-            li.setAttribute("aria-selected", "false");
-
-            const label = document.createElement("span");
-            label.className = "suggestion-label";
-            label.textContent = `${item.year} ${item.make} ${item.model}`;
-
-            const badge = document.createElement("span");
-            badge.className = "suggestion-badge";
-            if (!item.covered) {
-                badge.textContent = "Not covered";
-            } else if (item.trims && item.trims.length > 0) {
-                badge.textContent = "Trim required";
-            } else {
-                badge.textContent = "Covered";
-            }
-
-            li.appendChild(label);
-            li.appendChild(badge);
-
-            li.addEventListener("mousedown", (event) => {
-                event.preventDefault();
-                selectSearchResult(item);
-            });
-
-            smartListbox.appendChild(li);
+    function setActiveSuggestion(index) {
+        activeIndex = index;
+        [...listbox.children].forEach((item, i) => {
+            item.classList.toggle("is-active", i === index);
+            item.setAttribute("aria-selected", String(i === index));
         });
+        smartInput.setAttribute("aria-activedescendant", listbox.children[index].id);
+        listbox.children[index].scrollIntoView({ block: "nearest" });
+    }
 
-        smartListbox.hidden = false;
-        smartInput.setAttribute("aria-expanded", "true");
+    function suggestionNote(item) {
+        if (!item.covered) return "Not covered yet";
+        return !item.trim && item.trims.length ? `Pick ${joinWords(item.trims).replace(" and ", " or ")}` : "";
     }
 
     async function runSearch(query) {
-        const requestId = ++searchRequestId;
+        const run = ++searchRun;
+        let results;
         try {
-            const params = new URLSearchParams({ q: query });
-            const response = await fetch(`/api/search?${params}`);
-            if (!response.ok) {
-                throw new Error("Search failed.");
-            }
-            const results = await response.json();
-            if (requestId !== searchRequestId) return;
-            renderSuggestions(results);
+            results = await getJson(`/api/search?${new URLSearchParams({ q: query })}`);
         } catch {
-            if (requestId !== searchRequestId) return;
+            if (run === searchRun) showSmartError("Search isn't responding. Use the lists below instead.");
+            return;
+        }
+        if (run !== searchRun) return;
+        closeSuggestions();
+        if (results.length === 0) {
+            $("smart-status").textContent = `No match for “${query}”. Check the spelling, or ask us to add it.`;
+            $("smart-request-btn").hidden = false;
+            return;
+        }
+        searchResults = results;
+        listbox.replaceChildren(...results.map((item, index) => {
+            const row = el("li", "suggestion", el("strong", "", vehicleName(item)), el("small", "", suggestionNote(item)));
+            row.id = `smart-option-${index}`;
+            row.setAttribute("role", "option");
+            row.setAttribute("aria-selected", "false");
+            row.addEventListener("mousedown", (event) => {
+                event.preventDefault();
+                selectSuggestion(item);
+            });
+            return row;
+        }));
+        listbox.hidden = false;
+        smartInput.setAttribute("aria-expanded", "true");
+    }
+
+    async function askForTrim(vehicle, message) {
+        clearSmartSearch();
+        $("smart-status").textContent = message;
+        await fillSelector(vehicle);
+        $("trim-options").querySelector("input")?.focus();
+    }
+
+    async function selectSuggestion(item) {
+        const vehicle = toVehicle(item);
+        if (item.covered && item.trims.length && !item.trim) {
+            await askForTrim(vehicle, `${vehicleName(vehicle)} selected. Choose the version below.`);
+            return;
+        }
+        closeSuggestions();
+        try {
+            await openFit(vehicle);
+        } catch {
+            showSmartError("Couldn't check the fit. Check your connection and try again.");
+        }
+    }
+
+    async function lookUpVin() {
+        const button = $("decode-vin-btn");
+        if (button.disabled) return;
+        button.disabled = true;
+        clearSmartMessages();
+        $("smart-status").textContent = "Looking up your VIN…";
+        const startedFrom = view;
+        try {
+            const response = await postJson("/api/vin", { vin: smartInput.value.replace(/\s+/g, "") });
+            const data = await response.json();
+            if (view.screen !== startedFrom.screen || view.depth !== startedFrom.depth) return;
+            $("smart-status").textContent = "";
+            if (!response.ok) {
+                showSmartError(data.message);
+                return;
+            }
+            const vehicle = toVehicle(data);
+            if (data.status === "TRIM_REQUIRED") {
+                await askForTrim(vehicle, `Your VIN is a ${vehicleName(vehicle)}. It doesn't say which version, so choose it below.`);
+            } else if (data.status === "UNKNOWN") {
+                goTo({ screen: "request", mode: "unlisted", vehicle });
+            } else {
+                await openFit(vehicle);
+            }
+        } catch {
+            $("smart-status").textContent = "";
+            showSmartError("VIN lookup isn't responding. Use the lists below instead.");
+        } finally {
+            button.disabled = false;
+        }
+    }
+
+    function onSmartInput() {
+        clearTimeout(searchTimer);
+        searchRun++;
+        clearSmartMessages();
+        const query = smartInput.value.trim();
+        const isVin = looksLikeVin(query);
+        $("decode-vin-btn").hidden = !isVin;
+        if (isVin || query.replace(/\s+/g, "").length < 2) {
+            closeSuggestions();
+            return;
+        }
+        searchTimer = setTimeout(() => runSearch(query), 180);
+    }
+
+    function onSmartKeydown(event) {
+        if (listbox.hidden) return;
+        const count = searchResults.length;
+        if (event.key === "ArrowDown") {
+            event.preventDefault();
+            setActiveSuggestion((activeIndex + 1) % count);
+        } else if (event.key === "ArrowUp") {
+            event.preventDefault();
+            setActiveSuggestion(activeIndex <= 0 ? count - 1 : activeIndex - 1);
+        } else if (event.key === "Escape") {
+            event.preventDefault();
             closeSuggestions();
         }
     }
 
-    async function selectSearchResult(item) {
-        restoreRequestId++;
-        closeSuggestions();
-        hideSmartError();
-        smartInput.value = "";
-        decodeVinBtn.hidden = true;
-
-        const vehicle = {
-            year: String(item.year),
-            make: item.make,
-            model: item.model,
-            trim: ""
-        };
-
-        if (item.covered && item.trims && item.trims.length > 0) {
-            openTrimStep(
-                vehicle,
-                item.trims,
-                "Choose the trim or seating layout that matches your vehicle."
-            );
-            return;
-        }
-
-        await checkFitForVehicle(vehicle);
+    /** Turns "2018 rav4" into a head start for the request form. */
+    function vehicleFromText(text) {
+        const year = text.match(/\b(19|20)\d{2}\b/)?.[0] || "";
+        const [make = "", ...model] = text.replace(year, " ").trim().split(/\s+/).map(capitalize);
+        return model.length
+            ? { year, make, model: model.join(" "), trim: "" }
+            : { year, make: "", model: make, trim: "" };
     }
 
-    async function checkFitForVehicle(vehicle) {
-        setSmartLoading("Checking fit…");
-        hideSmartError();
-        try {
-            const response = await fetch(`/api/fit?${buildFitParams(vehicle)}`);
-            if (!response.ok) {
-                throw new Error("Could not check fit.");
+    /* ---------- Cabin drawing ---------- */
+
+    function matRow(zone, seatCount) {
+        // Front seats get one mat each; later rows are a single piece across the car
+        const count = zone === "row1" ? Math.min(seatCount, 2) : 1;
+        const isTail = zone === "cargo" || zone === "trunk";
+        return Array.from({ length: count }, () => el("span", isTail ? "mat mat-tail" : "mat"));
+    }
+
+    /** Draws the car from above. With onSelect the zones are real buttons; without it, it's only a picture. */
+    function drawCabin(layout, onSelect) {
+        const cabin = el("div", "cabin", el("div", "cabin-hood"), el("div", "cabin-glass"));
+        const addZone = (zone, seatCount) => {
+            const node = el(onSelect ? "button" : "div", "zone", el("span", "zone-mats", ...matRow(zone, seatCount)));
+            if (seatCount) {
+                node.append(el("span", "zone-seats", ...Array.from({ length: seatCount }, () => el("span", "seat"))));
             }
-            const data = await response.json();
-            saveVehicle(vehicle);
-            showFitResult(vehicle, data, true);
-        } catch {
-            showSmartError("Couldn't check fit right now. Please try again or use the dropdowns below.");
-        } finally {
-            setSmartLoading("");
-        }
-    }
-
-    function openTrimStep(vehicle, trims, subtitle) {
-        trimStepVehicle = vehicle;
-        trimStepSubtitle.textContent = subtitle;
-        trimPlateYear.textContent = String(vehicle.year);
-        trimPlateName.textContent = `${vehicle.make} ${vehicle.model}`;
-        populateSelect(trimStepSelect, "Select trim or seating", trims);
-        trimStepError.hidden = true;
-        trimStepErrorText.textContent = "";
-        trimStepLoading.hidden = true;
-        trimStepLoading.textContent = "";
-        trimStepSubmitBtn.disabled = true;
-        showScreen("trimStep", true);
-    }
-
-    async function submitTrimStep(event) {
-        event.preventDefault();
-        if (!trimStepVehicle || !trimStepSelect.value) return;
-
-        const vehicle = {
-            year: trimStepVehicle.year,
-            make: trimStepVehicle.make,
-            model: trimStepVehicle.model,
-            trim: trimStepSelect.value
-        };
-
-        trimStepError.hidden = true;
-        trimStepErrorText.textContent = "";
-        trimStepLoading.textContent = "Checking fit…";
-        trimStepLoading.hidden = false;
-        trimStepSubmitBtn.disabled = true;
-
-        try {
-            const response = await fetch(`/api/fit?${buildFitParams(vehicle)}`);
-            if (!response.ok) {
-                throw new Error("Could not check fit.");
+            if (onSelect) {
+                node.type = "button";
+                node.dataset.zone = zone;
+                node.setAttribute("aria-pressed", "false");
+                node.append(el("span", "zone-label", ZONE_NAMES[zone]));
+                node.addEventListener("click", () => onSelect(zone));
             }
-            const data = await response.json();
-            saveVehicle(vehicle);
-            showFitResult(vehicle, data, true);
-        } catch {
-            trimStepErrorText.textContent = "Couldn't check fit right now. Please try again.";
-            trimStepError.hidden = false;
-        } finally {
-            trimStepLoading.hidden = true;
-            trimStepLoading.textContent = "";
-            trimStepSubmitBtn.disabled = !trimStepSelect.value;
+            cabin.append(node);
+        };
+        layout.seats.forEach((seatCount, index) => addZone(`row${index + 1}`, seatCount));
+        if (layout.tail === "bed") {
+            cabin.append(el("div", "zone zone-bed", el("span", "zone-label", "Truck bed")));
+        } else {
+            addZone(layout.tail, 0);
         }
+        return cabin;
     }
 
-    async function decodeVin() {
-        if (isDecodingVin) return;
-        const vin = cleanVin(smartInput.value);
-        if (vin.length !== 17) {
-            showSmartError("Please enter a 17-character VIN, or pick a vehicle from the dropdowns below.");
-            return;
-        }
+    /* ---------- Result ---------- */
 
-        restoreRequestId++;
-        closeSuggestions();
-        hideSmartError();
-        isDecodingVin = true;
-        decodeVinBtn.disabled = true;
-        setSmartLoading("Decoding VIN…");
+    let resultRun = 0;
 
+    async function showResult(vehicle) {
+        const run = ++resultRun;
+        headings.result.textContent = `Mats for your ${vehicleName(vehicle)}`;
+        $("result-body").hidden = true;
+        $("result-error").hidden = true;
+        $("result-status").textContent = "Loading your mats…";
         try {
-            const response = await fetch("/api/vin", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ vin })
-            });
-
-            const data = await response.json().catch(() => ({}));
-
-            if (!response.ok) {
-                showSmartError(
-                    data.message || "Couldn't decode that VIN right now. Please use the dropdowns below."
-                );
+            const fit = await getFit(vehicle);
+            if (run !== resultRun || view.screen !== "result") return;
+            if (!fit.covered) {
+                updateCurrentView({ screen: "request", mode: "not-covered" });
+                render(false);
                 return;
             }
-
-            // Clear the VIN input after decoding so it doesn't linger in the DOM
-            smartInput.value = "";
-            decodeVinBtn.hidden = true;
-
-            const vehicle = {
-                year: String(data.year),
-                make: data.make,
-                model: data.model,
-                trim: data.trim || ""
-            };
-
-            if (data.status === "COVERED") {
-                saveVehicle(vehicle);
-                showFitResult(vehicle, { covered: true, products: data.products || [] }, true);
-            } else if (data.status === "TRIM_REQUIRED") {
-                openTrimStep(
-                    vehicle,
-                    data.trims || [],
-                    "We matched your vehicle from the VIN, but couldn't determine the trim automatically. Choose it below."
-                );
-            } else if (data.status === "NOT_COVERED") {
-                saveVehicle(vehicle);
-                openRequestScreen("not-covered", vehicle, true);
-            } else {
-                openRequestScreen("unlisted-prefilled", vehicle, true);
+            saveVehicle(vehicle);
+            renderFit(vehicle, fit);
+        } catch (error) {
+            if (run !== resultRun || view.screen !== "result") return;
+            if (error.status === 400) {
+                // The catalog no longer accepts this vehicle or trim
+                clearSavedVehicle();
+                updateCurrentView({ screen: "selector" });
+                render(false);
+                return;
             }
-        } catch {
-            showSmartError("VIN lookup is temporarily unavailable. Please use the dropdowns below.");
+            $("result-error").hidden = false;
         } finally {
-            isDecodingVin = false;
-            decodeVinBtn.disabled = false;
-            setSmartLoading("");
+            if (run === resultRun) $("result-status").textContent = "";
         }
     }
 
-    function clearRequestMessages() {
-        Object.values(fieldErrors).forEach((el) => {
-            el.textContent = "";
-            el.hidden = true;
+    function renderFit(vehicle, fit) {
+        const cards = fit.products.map((product) => productCard(product, fit.layout));
+        let selectedZone = null;
+
+        const selectZone = (zone) => {
+            selectedZone = selectedZone === zone ? null : zone;
+            map.querySelectorAll("button").forEach((button) => {
+                button.setAttribute("aria-pressed", String(button.dataset.zone === selectedZone));
+            });
+            fit.products.forEach((product, index) => {
+                cards[index].classList.toggle("is-match", product.zones.includes(selectedZone));
+            });
+            const names = fit.products.filter((product) => product.zones.includes(selectedZone))
+                .map((product) => `${product.name} (${priceFormatter.format(product.price)})`);
+            $("cabin-caption").textContent = selectedZone ? `${ZONE_NAMES[selectedZone]}: ${joinWords(names)}` : "";
+        };
+
+        const map = drawCabin(fit.layout, selectZone);
+        // Pointing at a product lights up the floor it protects
+        cards.forEach((card, index) => {
+            const light = (on) => map.querySelectorAll("button").forEach((button) => {
+                button.classList.toggle("is-lit", on && fit.products[index].zones.includes(button.dataset.zone));
+            });
+            card.addEventListener("mouseenter", () => light(true));
+            card.addEventListener("mouseleave", () => light(false));
         });
-        requestError.hidden = true;
-        requestErrorText.textContent = "";
-        requestSuccess.hidden = true;
-        requestSuccessText.textContent = "";
+
+        $("cabin-map").replaceChildren(map);
+        $("cabin-caption").textContent = "";
+        $("fit-note").textContent = vehicle.trim
+            ? `Shaped for the ${vehicle.trim} ${vehicle.model}, not just any ${vehicle.model}.`
+            : `One shape fits every ${vehicle.year} ${vehicle.model}.`;
+        $("product-list").replaceChildren(...cards);
+        $("result-body").hidden = false;
     }
 
-    function openRequestScreen(mode, vehicle = null, moveFocus = true) {
-        requestMode = mode;
-        selectedVehicle = vehicle;
-
-        // Clear all fields, old errors, and any previous success message every time
-        requestForm.reset();
-        clearRequestMessages();
-        requestForm.hidden = false;
-        isSubmitting = false;
-        notifyBtn.disabled = false;
-        notifyBtn.textContent = "Notify me";
-
-        if (mode === "not-covered" && vehicle) {
-            requestSubtitle.textContent =
-                "We don't cover this vehicle yet. Leave your email and we'll let you know when mats are available.";
-            renderPlate(requestPlateYear, requestPlateName, requestPlateTrim, vehicle);
-            requestPlate.hidden = false;
-            unlistedFields.hidden = true;
-        } else if (mode === "unlisted-prefilled" && vehicle) {
-            requestSubtitle.textContent =
-                "We don't cover this vehicle yet. Check the details below and leave your email to be notified.";
-            reqYear.value = vehicle.year || "";
-            reqMake.value = vehicle.make || "";
-            reqModel.value = vehicle.model || "";
-            reqTrim.value = vehicle.trim || "";
-            requestPlate.hidden = true;
-            unlistedFields.hidden = false;
-        } else {
-            requestSubtitle.textContent =
-                "Tell us what you drive and your email, and we'll add your request.";
-            requestPlate.hidden = true;
-            unlistedFields.hidden = false;
-        }
-
-        showScreen("request", moveFocus);
+    function productArt(product, layout) {
+        const art = el("div", "product-art", ...product.zones.map((zone) =>
+            el("div", "", ...matRow(zone, layout.seats[0]))));
+        art.setAttribute("aria-hidden", "true");
+        return art;
     }
 
-    function parseYearPayload(raw) {
-        const cleaned = raw.trim();
-        if (/^-?\d+$/.test(cleaned)) {
-            return Number.parseInt(cleaned, 10);
-        }
-        return cleaned === "" ? null : cleaned;
+    function productCard(product, layout) {
+        const covers = joinWords(product.zones.map((zone) => ZONE_NAMES[zone].toLowerCase()));
+        return el("li", "product",
+            productArt(product, layout),
+            el("div", "product-top",
+                el("h3", "", product.name),
+                el("span", "product-price", priceFormatter.format(product.price))),
+            el("p", "", product.description),
+            el("p", "product-zones", `Covers the ${covers}`));
+    }
+
+    /* ---------- Request a vehicle ---------- */
+
+    let sendingRequest = false;
+
+    function showRequest(vehicle, mode) {
+        const known = mode === "not-covered";
+        headings.request.textContent = known
+            ? `We don't cover the ${vehicleName(vehicle)} yet`
+            : "Tell us what you drive";
+        $("request-lead").textContent = known
+            ? "Leave your email and we'll save your request for it."
+            : "It isn't in our list yet. Add the details and we'll save your request.";
+        $("unlisted-fields").hidden = known;
+        ["year", "make", "model", "trim"].forEach((name) => {
+            requestFields[name].value = vehicle[name];
+        });
+        clearRequestErrors();
+        $("request-main").hidden = false;
+        $("request-done").hidden = true;
+    }
+
+    function clearRequestErrors() {
+        $("request-error").hidden = true;
+        Object.entries(requestFields).forEach(([name, input]) => {
+            input.removeAttribute("aria-invalid");
+            $(`error-${name}`).hidden = true;
+        });
     }
 
     function showRequestErrors(errors) {
-        let generalMessage = "";
-
-        Object.entries(errors).forEach(([field, message]) => {
-            const fieldEl = fieldErrors[field];
-            const fieldVisible = field === "email" || !unlistedFields.hidden;
-            if (fieldEl && fieldVisible) {
-                fieldEl.textContent = `${capitalize(field)} ${message}`.trim();
-                fieldEl.hidden = false;
-            } else {
-                generalMessage = message;
+        let firstInvalid = null;
+        const general = [];
+        Object.entries(requestFields).forEach(([name, input]) => {
+            if (!errors[name]) return;
+            if (name !== "email" && $("unlisted-fields").hidden) {
+                general.push(`${capitalize(name)} ${errors[name]}.`);
+                return;
             }
+            const message = $(`error-${name}`);
+            message.textContent = `${capitalize(name)} ${errors[name]}`;
+            message.hidden = false;
+            input.setAttribute("aria-invalid", "true");
+            firstInvalid ??= input;
         });
-
-        if (generalMessage) {
-            requestErrorText.textContent = generalMessage;
-            requestError.hidden = false;
+        if (firstInvalid) {
+            firstInvalid.focus();
+        } else {
+            showRequestError(general.join(" ") || "Check the details and try again.");
         }
     }
 
-    function capitalize(word) {
-        if (!word) return "";
-        return word.charAt(0).toUpperCase() + word.slice(1);
+    function showRequestError(message) {
+        $("request-error").textContent = message;
+        $("request-error").hidden = false;
     }
 
-    async function submitVehicleRequest(event) {
+    async function submitRequest(event) {
         event.preventDefault();
-        if (isSubmitting) return;
-
-        clearRequestMessages();
-        isSubmitting = true;
-        notifyBtn.disabled = true;
-        notifyBtn.textContent = "Sending…";
-
-        const payload =
-            requestMode === "not-covered" && selectedVehicle
-                ? {
-                      year: parseYearPayload(selectedVehicle.year),
-                      make: selectedVehicle.make,
-                      model: selectedVehicle.model,
-                      trim: selectedVehicle.trim || null,
-                      email: reqEmail.value
-                  }
-                : {
-                      year: parseYearPayload(reqYear.value),
-                      make: reqMake.value,
-                      model: reqModel.value,
-                      trim: reqTrim.value,
-                      email: reqEmail.value
-                  };
-
+        if (sendingRequest) return;
+        const vehicle = toVehicle(view.vehicle);
+        const email = requestFields.email.value.trim();
+        const button = $("request-btn");
+        const startedFrom = view;
+        const leftScreen = () => view.screen !== startedFrom.screen || view.depth !== startedFrom.depth;
+        clearRequestErrors();
+        if (vehicle.year.trim() && !/^\d+$/.test(vehicle.year.trim())) {
+            showRequestErrors({ year: "must be a number, like 2024" });
+            return;
+        }
+        sendingRequest = true;
+        button.disabled = true;
+        button.textContent = "Saving…";
         try {
-            const response = await fetch("/api/requests", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(payload)
+            const response = await postJson("/api/requests", {
+                ...vehicle,
+                year: vehicle.year.trim() ? Number(vehicle.year) : null,
+                trim: vehicle.trim || null,
+                email
             });
-
+            const data = await response.json();
+            if (leftScreen()) return;
             if (response.status === 201) {
-                requestForm.hidden = true;
-                requestSuccessText.textContent =
-                    "Thanks! We've saved your request and will email you when this vehicle is covered.";
-                requestSuccess.hidden = false;
-                return;
+                $("done-text").textContent = `We've added the ${vehicleName(vehicle)} for ${email}. Your request number is ${data.id}.`;
+                $("request-main").hidden = true;
+                $("request-done").hidden = false;
+                $("done-heading").focus();
+            } else if (response.status === 400) {
+                button.disabled = false;
+                showRequestErrors(data);
+            } else {
+                throw new Error("Unexpected response");
             }
-
-            if (response.status === 400) {
-                const errors = await response.json();
-                showRequestErrors(errors);
-                return;
-            }
-
-            throw new Error("Unexpected server response");
         } catch {
-            requestErrorText.textContent =
-                "Couldn't submit your request right now. Check your connection and try again.";
-            requestError.hidden = false;
+            if (!leftScreen()) showRequestError("Couldn't save your request. Check your connection and try again.");
         } finally {
-            isSubmitting = false;
-            if (!requestForm.hidden) {
-                notifyBtn.disabled = false;
-                notifyBtn.textContent = "Notify me";
-            }
+            sendingRequest = false;
+            button.disabled = false;
+            button.textContent = "Request this vehicle";
         }
     }
 
-    // Event wiring
-    yearSelect.addEventListener("change", () => {
-        if (yearSelect.value) {
-            loadMakes(yearSelect.value);
-        } else {
-            optionsRequestId++;
-            hideSelectorError();
-            setLoading("");
-            resetFromMake();
-        }
+    /* ---------- Wiring ---------- */
+
+    // A new choice keeps the later ones; fillSelector drops whatever no longer exists
+    Object.entries(selects).forEach(([name, select]) => {
+        select.addEventListener("change", () => {
+            clearSmartMessages();
+            fillSelector({ ...view.vehicle, [name]: select.value });
+        });
+    });
+    $("trim-options").addEventListener("change", (event) => {
+        updateCurrentView({ vehicle: { ...view.vehicle, trim: event.target.value } });
+        $("check-fit-btn").disabled = false;
+    });
+    $("selector-form").addEventListener("submit", submitSelector);
+    $("selector-retry-btn").addEventListener("click", () => retrySelector?.());
+    $("unlisted-btn").addEventListener("click", () => {
+        goTo({ screen: "request", mode: "unlisted", vehicle: view.vehicle });
     });
 
-    makeSelect.addEventListener("change", () => {
-        if (makeSelect.value) {
-            loadModels(yearSelect.value, makeSelect.value);
-        } else {
-            optionsRequestId++;
-            hideSelectorError();
-            setLoading("");
-            resetFromModel();
-        }
-    });
-
-    modelSelect.addEventListener("change", () => {
-        if (modelSelect.value) {
-            loadTrims(yearSelect.value, makeSelect.value, modelSelect.value);
-        } else {
-            optionsRequestId++;
-            hideSelectorError();
-            setLoading("");
-            resetTrim();
-        }
-    });
-
-    trimSelect.addEventListener("change", () => {
-        checkFitBtn.disabled = !trimSelect.value;
-    });
-
-    selectorForm.addEventListener("submit", (event) => {
-        event.preventDefault();
-        if (!checkFitBtn.disabled) {
-            checkFit();
-        }
-    });
-
-    selectorRetryBtn.addEventListener("click", () => {
-        if (lastRetryAction) {
-            lastRetryAction();
-        }
-    });
-
-    selectorResetBtn.addEventListener("click", () => {
-        restoreRequestId++;
-        clearSavedVehicle();
-        loadYears();
-    });
-
-    unlistedLink.addEventListener("click", (event) => {
-        event.preventDefault();
-        restoreRequestId++;
-        setLoading("");
-        openRequestScreen("unlisted");
-    });
-
-    resultChangeBtn.addEventListener("click", changeVehicle);
-    requestChangeBtn.addEventListener("click", changeVehicle);
-    trimChangeBtn.addEventListener("click", changeVehicle);
-    requestForm.addEventListener("submit", submitVehicleRequest);
-    trimStepForm.addEventListener("submit", submitTrimStep);
-
-    trimStepSelect.addEventListener("change", () => {
-        trimStepSubmitBtn.disabled = !trimStepSelect.value;
-    });
-
-    smartInput.addEventListener("input", () => {
-        hideSmartError();
-        if (searchTimer) {
-            clearTimeout(searchTimer);
-            searchTimer = null;
-        }
-
-        const raw = smartInput.value;
-        const vinCandidate = looksLikeVin(raw);
-        decodeVinBtn.hidden = !vinCandidate;
-
-        if (vinCandidate) {
-            searchRequestId++;
-            closeSuggestions();
-            return;
-        }
-
-        const compactLength = raw.replace(/\s+/g, "").length;
-        if (compactLength < 2) {
-            searchRequestId++;
-            closeSuggestions();
-            return;
-        }
-
-        searchTimer = setTimeout(() => {
-            runSearch(raw.trim());
-        }, 200);
-    });
-
-    smartInput.addEventListener("keydown", (event) => {
-        const listOpen = !smartListbox.hidden && searchResults.length > 0;
-
-        if (event.key === "ArrowDown" && listOpen) {
-            event.preventDefault();
-            const next = (activeSuggestionIndex + 1) % searchResults.length;
-            setActiveSuggestion(next);
-        } else if (event.key === "ArrowUp" && listOpen) {
-            event.preventDefault();
-            const next =
-                activeSuggestionIndex <= 0
-                    ? searchResults.length - 1
-                    : activeSuggestionIndex - 1;
-            setActiveSuggestion(next);
-        } else if (event.key === "Escape" && listOpen) {
-            event.preventDefault();
-            closeSuggestions();
-        } else if (event.key === "Enter" && listOpen && activeSuggestionIndex >= 0) {
-            event.preventDefault();
-            selectSearchResult(searchResults[activeSuggestionIndex]);
-        }
-    });
-
-    smartInput.addEventListener("blur", () => {
-        closeSuggestions();
-    });
-
-    smartForm.addEventListener("submit", (event) => {
+    smartInput.addEventListener("input", onSmartInput);
+    smartInput.addEventListener("keydown", onSmartKeydown);
+    smartInput.addEventListener("blur", closeSuggestions);
+    $("smart-form").addEventListener("submit", (event) => {
         event.preventDefault();
         if (looksLikeVin(smartInput.value)) {
-            decodeVin();
-        } else if (!smartListbox.hidden && searchResults.length > 0) {
-            const targetIndex = activeSuggestionIndex >= 0 ? activeSuggestionIndex : 0;
-            selectSearchResult(searchResults[targetIndex]);
+            lookUpVin();
+        } else if (searchResults.length) {
+            selectSuggestion(searchResults[Math.max(activeIndex, 0)]);
         }
     });
+    $("smart-request-btn").addEventListener("click", () => {
+        goTo({ screen: "request", mode: "unlisted", vehicle: vehicleFromText(smartInput.value) });
+    });
 
-    async function loadVersion() {
-        try {
-            const response = await fetch("/api/version");
-            if (!response.ok) {
-                throw new Error("Could not load version.");
-            }
-            const data = await response.json();
-            appVersion.textContent = data.version || "local";
-        } catch {
-            appVersion.textContent = "unknown";
+    $("result-retry-btn").addEventListener("click", () => showResult(view.vehicle));
+    $("request-form").addEventListener("submit", submitRequest);
+    $("unlisted-fields").addEventListener("input", (event) => {
+        updateCurrentView({ vehicle: { ...view.vehicle, [event.target.name]: event.target.value } });
+    });
+
+    document.querySelectorAll('[data-action="back"]').forEach((button) => button.addEventListener("click", goBack));
+    document.querySelectorAll('[data-action="restart"]').forEach((button) => button.addEventListener("click", startOver));
+    $("home-link").addEventListener("click", (event) => {
+        event.preventDefault();
+        if (view.screen !== "selector") goTo({ screen: "selector", vehicle: view.vehicle });
+    });
+    window.addEventListener("popstate", (event) => {
+        if (!event.state?.screen) return;
+        view = event.state;
+        render(true);
+    });
+
+    /* ---------- Start ---------- */
+
+    async function start() {
+        if (history.state?.screen) {
+            // Reload: stay on the same screen with the same choices
+            view = history.state;
+            render(false);
+            return;
         }
+        const saved = readSavedVehicle();
+        updateCurrentView({ vehicle: saved || EMPTY_VEHICLE });
+        if (!saved) {
+            render(false);
+            return;
+        }
+        // Returning visitor: put the filled-in selector underneath so Back works from the first screen
+        view = { screen: "result", vehicle: saved, depth: 1 };
+        history.pushState(view, "");
+        render(false);
     }
 
-    // Initial load: restore saved vehicle without moving focus, or load years
-    showScreen("selector", false);
-    restoreSavedVehicle();
-    loadVersion();
+    const picture = { seats: [2, 3], tail: "cargo" };
+    const heroCabin = drawCabin(picture);
+    heroCabin.querySelectorAll(".zone").forEach((zone) => zone.classList.add("is-lit"));
+    $("hero-cabin").append(heroCabin);
+    const emptyCabin = drawCabin(picture);
+    emptyCabin.classList.add("is-empty");
+    $("request-cabin").append(emptyCabin);
+
+    start();
+    // The deployed site shows its commit; a local run has none to show
+    getJson("/api/version")
+        .then(({ version }) => {
+            $("app-version").textContent = version;
+            $("app-commit").hidden = version === "local";
+        })
+        .catch(() => {});
 })();
