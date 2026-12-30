@@ -181,4 +181,48 @@ class VehicleControllerTest {
                 .andExpect(jsonPath("$.covered").value(true))
                 .andExpect(jsonPath("$.products", hasSize(2)));
     }
+
+    @Test
+    void searchMatchesYearAndModelIgnoringCaseSpacesAndHyphens() throws Exception {
+        mockMvc.perform(get("/api/search").param("q", "2021 crv"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].year").value(2021))
+                .andExpect(jsonPath("$[0].make").value("Honda"))
+                .andExpect(jsonPath("$[0].model").value("CR-V"))
+                .andExpect(jsonPath("$[0].trims", contains("Gas", "Hybrid")))
+                .andExpect(jsonPath("$[0].covered").value(true));
+
+        mockMvc.perform(get("/api/search").param("q", "2023 rav 4"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].model").value("RAV4"));
+
+        mockMvc.perform(get("/api/search").param("q", "2023 f 150"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].model").value("F-150"));
+    }
+
+    @Test
+    void searchWithoutYearReturnsRecentYearsCappedAtEight() throws Exception {
+        mockMvc.perform(get("/api/search").param("q", "crv"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(6)))
+                .andExpect(jsonPath("$[0].year").value(2022))
+                .andExpect(jsonPath("$[5].year").value(2017));
+    }
+
+    @Test
+    void searchReturnsEmptyForBlankUnknownOrVinInput() throws Exception {
+        mockMvc.perform(get("/api/search").param("q", "   "))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(0)));
+
+        mockMvc.perform(get("/api/search").param("q", "2023 lamborghini"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(0)));
+
+        mockMvc.perform(get("/api/search").param("q", "2T3BWRFV8NW123456"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(0)));
+    }
 }

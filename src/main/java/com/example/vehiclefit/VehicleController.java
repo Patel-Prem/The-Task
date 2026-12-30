@@ -35,4 +35,9 @@ public class VehicleController {
     ) {
         return catalogService.checkFit(year, make, model, trim);
     }
+
+    @GetMapping("/search")
+    public List<SearchResult> search(@RequestParam(required = false) String q) {
+        return catalogService.search(q);
+    }
 }

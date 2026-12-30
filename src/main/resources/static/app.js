@@ -1,15 +1,38 @@
 (() => {
     const screens = {
         selector: document.getElementById("selector-screen"),
+        trimStep: document.getElementById("trim-step-screen"),
         result: document.getElementById("result-screen"),
         request: document.getElementById("request-screen")
     };
 
     const headings = {
         selector: document.getElementById("selector-heading"),
+        trimStep: document.getElementById("trim-step-heading"),
         result: document.getElementById("result-heading"),
         request: document.getElementById("request-heading")
     };
+
+    // Smart search / VIN elements
+    const smartForm = document.getElementById("smart-form");
+    const smartInput = document.getElementById("smart-input");
+    const smartListbox = document.getElementById("smart-listbox");
+    const decodeVinBtn = document.getElementById("decode-vin-btn");
+    const smartLoading = document.getElementById("smart-loading");
+    const smartError = document.getElementById("smart-error");
+    const smartErrorText = document.getElementById("smart-error-text");
+
+    // Trim-only step elements
+    const trimStepSubtitle = document.getElementById("trim-step-subtitle");
+    const trimPlateYear = document.getElementById("trim-plate-year");
+    const trimPlateName = document.getElementById("trim-plate-name");
+    const trimStepForm = document.getElementById("trim-step-form");
+    const trimStepSelect = document.getElementById("trim-step-select");
+    const trimStepLoading = document.getElementById("trim-step-loading");
+    const trimStepError = document.getElementById("trim-step-error");
+    const trimStepErrorText = document.getElementById("trim-step-error-text");
+    const trimStepSubmitBtn = document.getElementById("trim-step-submit-btn");
+    const trimChangeBtn = document.getElementById("trim-change-btn");
 
     // Selector elements
     const selectorForm = document.getElementById("selector-form");
@@ -72,6 +95,12 @@
     // Guard against out-of-order responses when selections change quickly
     let optionsRequestId = 0;
     let restoreRequestId = 0;
+    let searchRequestId = 0;
+    let searchTimer = null;
+    let searchResults = [];
+    let activeSuggestionIndex = -1;
+    let isDecodingVin = false;
+    let trimStepVehicle = null;
     let lastRetryAction = null;
     let requestMode = "unlisted";
     let selectedVehicle = null;
@@ -474,8 +503,292 @@
     function changeVehicle() {
         restoreRequestId++;
         clearSavedVehicle();
+        hideSmartError();
+        setSmartLoading("");
+        closeSuggestions();
+        smartInput.value = "";
+        decodeVinBtn.hidden = true;
         showScreen("selector", true);
         loadYears();
+    }
+
+    function setSmartLoading(message) {
+        if (message) {
+            smartLoading.textContent = message;
+            smartLoading.hidden = false;
+        } else {
+            smartLoading.textContent = "";
+            smartLoading.hidden = true;
+        }
+    }
+
+    function hideSmartError() {
+        smartError.hidden = true;
+        smartErrorText.textContent = "";
+    }
+
+    function showSmartError(message) {
+        smartErrorText.textContent = message;
+        smartError.hidden = false;
+    }
+
+    function cleanVin(raw) {
+        return raw.replace(/\s+/g, "").toUpperCase();
+    }
+
+    function looksLikeVin(raw) {
+        return /^[A-Za-z0-9]{17}$/.test(raw.replace(/\s+/g, ""));
+    }
+
+    function closeSuggestions() {
+        searchResults = [];
+        activeSuggestionIndex = -1;
+        smartListbox.textContent = "";
+        smartListbox.hidden = true;
+        smartInput.setAttribute("aria-expanded", "false");
+        smartInput.removeAttribute("aria-activedescendant");
+    }
+
+    function setActiveSuggestion(index) {
+        const items = smartListbox.querySelectorAll(".suggestion-item");
+        items.forEach((el, i) => {
+            const active = i === index;
+            el.classList.toggle("is-active", active);
+            el.setAttribute("aria-selected", active ? "true" : "false");
+            if (active) {
+                smartInput.setAttribute("aria-activedescendant", el.id);
+                if (typeof el.scrollIntoView === "function") {
+                    el.scrollIntoView({ block: "nearest" });
+                }
+            }
+        });
+        activeSuggestionIndex = index;
+        if (index < 0) {
+            smartInput.removeAttribute("aria-activedescendant");
+        }
+    }
+
+    function renderSuggestions(results) {
+        searchResults = results;
+        activeSuggestionIndex = -1;
+        smartListbox.textContent = "";
+        smartInput.removeAttribute("aria-activedescendant");
+
+        if (results.length === 0) {
+            closeSuggestions();
+            return;
+        }
+
+        results.forEach((item, index) => {
+            const li = document.createElement("li");
+            li.id = `smart-option-${index}`;
+            li.className = "suggestion-item";
+            li.setAttribute("role", "option");
+            li.setAttribute("aria-selected", "false");
+
+            const label = document.createElement("span");
+            label.className = "suggestion-label";
+            label.textContent = `${item.year} ${item.make} ${item.model}`;
+
+            const badge = document.createElement("span");
+            badge.className = "suggestion-badge";
+            if (!item.covered) {
+                badge.textContent = "Not covered";
+            } else if (item.trims && item.trims.length > 0) {
+                badge.textContent = "Trim required";
+            } else {
+                badge.textContent = "Covered";
+            }
+
+            li.appendChild(label);
+            li.appendChild(badge);
+
+            li.addEventListener("mousedown", (event) => {
+                event.preventDefault();
+                selectSearchResult(item);
+            });
+
+            smartListbox.appendChild(li);
+        });
+
+        smartListbox.hidden = false;
+        smartInput.setAttribute("aria-expanded", "true");
+    }
+
+    async function runSearch(query) {
+        const requestId = ++searchRequestId;
+        try {
+            const params = new URLSearchParams({ q: query });
+            const response = await fetch(`/api/search?${params}`);
+            if (!response.ok) {
+                throw new Error("Search failed.");
+            }
+            const results = await response.json();
+            if (requestId !== searchRequestId) return;
+            renderSuggestions(results);
+        } catch {
+            if (requestId !== searchRequestId) return;
+            closeSuggestions();
+        }
+    }
+
+    async function selectSearchResult(item) {
+        restoreRequestId++;
+        closeSuggestions();
+        hideSmartError();
+        smartInput.value = "";
+        decodeVinBtn.hidden = true;
+
+        const vehicle = {
+            year: String(item.year),
+            make: item.make,
+            model: item.model,
+            trim: ""
+        };
+
+        if (item.covered && item.trims && item.trims.length > 0) {
+            openTrimStep(
+                vehicle,
+                item.trims,
+                "Choose the trim or seating layout that matches your vehicle."
+            );
+            return;
+        }
+
+        await checkFitForVehicle(vehicle);
+    }
+
+    async function checkFitForVehicle(vehicle) {
+        setSmartLoading("Checking fit…");
+        hideSmartError();
+        try {
+            const response = await fetch(`/api/fit?${buildFitParams(vehicle)}`);
+            if (!response.ok) {
+                throw new Error("Could not check fit.");
+            }
+            const data = await response.json();
+            saveVehicle(vehicle);
+            showFitResult(vehicle, data, true);
+        } catch {
+            showSmartError("Couldn't check fit right now. Please try again or use the dropdowns below.");
+        } finally {
+            setSmartLoading("");
+        }
+    }
+
+    function openTrimStep(vehicle, trims, subtitle) {
+        trimStepVehicle = vehicle;
+        trimStepSubtitle.textContent = subtitle;
+        trimPlateYear.textContent = String(vehicle.year);
+        trimPlateName.textContent = `${vehicle.make} ${vehicle.model}`;
+        populateSelect(trimStepSelect, "Select trim or seating", trims);
+        trimStepError.hidden = true;
+        trimStepErrorText.textContent = "";
+        trimStepLoading.hidden = true;
+        trimStepLoading.textContent = "";
+        trimStepSubmitBtn.disabled = true;
+        showScreen("trimStep", true);
+    }
+
+    async function submitTrimStep(event) {
+        event.preventDefault();
+        if (!trimStepVehicle || !trimStepSelect.value) return;
+
+        const vehicle = {
+            year: trimStepVehicle.year,
+            make: trimStepVehicle.make,
+            model: trimStepVehicle.model,
+            trim: trimStepSelect.value
+        };
+
+        trimStepError.hidden = true;
+        trimStepErrorText.textContent = "";
+        trimStepLoading.textContent = "Checking fit…";
+        trimStepLoading.hidden = false;
+        trimStepSubmitBtn.disabled = true;
+
+        try {
+            const response = await fetch(`/api/fit?${buildFitParams(vehicle)}`);
+            if (!response.ok) {
+                throw new Error("Could not check fit.");
+            }
+            const data = await response.json();
+            saveVehicle(vehicle);
+            showFitResult(vehicle, data, true);
+        } catch {
+            trimStepErrorText.textContent = "Couldn't check fit right now. Please try again.";
+            trimStepError.hidden = false;
+        } finally {
+            trimStepLoading.hidden = true;
+            trimStepLoading.textContent = "";
+            trimStepSubmitBtn.disabled = !trimStepSelect.value;
+        }
+    }
+
+    async function decodeVin() {
+        if (isDecodingVin) return;
+        const vin = cleanVin(smartInput.value);
+        if (vin.length !== 17) {
+            showSmartError("Please enter a 17-character VIN, or pick a vehicle from the dropdowns below.");
+            return;
+        }
+
+        restoreRequestId++;
+        closeSuggestions();
+        hideSmartError();
+        isDecodingVin = true;
+        decodeVinBtn.disabled = true;
+        setSmartLoading("Decoding VIN…");
+
+        try {
+            const response = await fetch("/api/vin", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ vin })
+            });
+
+            const data = await response.json().catch(() => ({}));
+
+            if (!response.ok) {
+                showSmartError(
+                    data.message || "Couldn't decode that VIN right now. Please use the dropdowns below."
+                );
+                return;
+            }
+
+            // Clear the VIN input after decoding so it doesn't linger in the DOM
+            smartInput.value = "";
+            decodeVinBtn.hidden = true;
+
+            const vehicle = {
+                year: String(data.year),
+                make: data.make,
+                model: data.model,
+                trim: data.trim || ""
+            };
+
+            if (data.status === "COVERED") {
+                saveVehicle(vehicle);
+                showFitResult(vehicle, { covered: true, products: data.products || [] }, true);
+            } else if (data.status === "TRIM_REQUIRED") {
+                openTrimStep(
+                    vehicle,
+                    data.trims || [],
+                    "We matched your vehicle from the VIN, but couldn't determine the trim automatically. Choose it below."
+                );
+            } else if (data.status === "NOT_COVERED") {
+                saveVehicle(vehicle);
+                openRequestScreen("not-covered", vehicle, true);
+            } else {
+                openRequestScreen("unlisted-prefilled", vehicle, true);
+            }
+        } catch {
+            showSmartError("VIN lookup is temporarily unavailable. Please use the dropdowns below.");
+        } finally {
+            isDecodingVin = false;
+            decodeVinBtn.disabled = false;
+            setSmartLoading("");
+        }
     }
 
     function clearRequestMessages() {
@@ -507,6 +820,15 @@
             renderPlate(requestPlateYear, requestPlateName, requestPlateTrim, vehicle);
             requestPlate.hidden = false;
             unlistedFields.hidden = true;
+        } else if (mode === "unlisted-prefilled" && vehicle) {
+            requestSubtitle.textContent =
+                "We don't cover this vehicle yet. Check the details below and leave your email to be notified.";
+            reqYear.value = vehicle.year || "";
+            reqMake.value = vehicle.make || "";
+            reqModel.value = vehicle.model || "";
+            reqTrim.value = vehicle.trim || "";
+            requestPlate.hidden = true;
+            unlistedFields.hidden = false;
         } else {
             requestSubtitle.textContent =
                 "Tell us what you drive and your email, and we'll add your request.";
@@ -677,7 +999,79 @@
 
     resultChangeBtn.addEventListener("click", changeVehicle);
     requestChangeBtn.addEventListener("click", changeVehicle);
+    trimChangeBtn.addEventListener("click", changeVehicle);
     requestForm.addEventListener("submit", submitVehicleRequest);
+    trimStepForm.addEventListener("submit", submitTrimStep);
+
+    trimStepSelect.addEventListener("change", () => {
+        trimStepSubmitBtn.disabled = !trimStepSelect.value;
+    });
+
+    smartInput.addEventListener("input", () => {
+        hideSmartError();
+        if (searchTimer) {
+            clearTimeout(searchTimer);
+            searchTimer = null;
+        }
+
+        const raw = smartInput.value;
+        const vinCandidate = looksLikeVin(raw);
+        decodeVinBtn.hidden = !vinCandidate;
+
+        if (vinCandidate) {
+            searchRequestId++;
+            closeSuggestions();
+            return;
+        }
+
+        const compactLength = raw.replace(/\s+/g, "").length;
+        if (compactLength < 2) {
+            searchRequestId++;
+            closeSuggestions();
+            return;
+        }
+
+        searchTimer = setTimeout(() => {
+            runSearch(raw.trim());
+        }, 200);
+    });
+
+    smartInput.addEventListener("keydown", (event) => {
+        const listOpen = !smartListbox.hidden && searchResults.length > 0;
+
+        if (event.key === "ArrowDown" && listOpen) {
+            event.preventDefault();
+            const next = (activeSuggestionIndex + 1) % searchResults.length;
+            setActiveSuggestion(next);
+        } else if (event.key === "ArrowUp" && listOpen) {
+            event.preventDefault();
+            const next =
+                activeSuggestionIndex <= 0
+                    ? searchResults.length - 1
+                    : activeSuggestionIndex - 1;
+            setActiveSuggestion(next);
+        } else if (event.key === "Escape" && listOpen) {
+            event.preventDefault();
+            closeSuggestions();
+        } else if (event.key === "Enter" && listOpen && activeSuggestionIndex >= 0) {
+            event.preventDefault();
+            selectSearchResult(searchResults[activeSuggestionIndex]);
+        }
+    });
+
+    smartInput.addEventListener("blur", () => {
+        closeSuggestions();
+    });
+
+    smartForm.addEventListener("submit", (event) => {
+        event.preventDefault();
+        if (looksLikeVin(smartInput.value)) {
+            decodeVin();
+        } else if (!smartListbox.hidden && searchResults.length > 0) {
+            const targetIndex = activeSuggestionIndex >= 0 ? activeSuggestionIndex : 0;
+            selectSearchResult(searchResults[targetIndex]);
+        }
+    });
 
     async function loadVersion() {
         try {

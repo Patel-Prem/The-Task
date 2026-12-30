@@ -20,6 +20,39 @@
             <h1 id="selector-heading" tabindex="-1">Find mats for your vehicle</h1>
             <p class="subtitle">Choose your year, make, and model to check coverage.</p>
 
+            <form id="smart-form" class="smart-box" novalidate>
+                <div class="field">
+                    <label for="smart-input">Quick search or 17-character VIN</label>
+                    <div class="smart-row">
+                        <div class="combobox-wrap">
+                            <input
+                                id="smart-input"
+                                type="text"
+                                role="combobox"
+                                aria-expanded="false"
+                                aria-controls="smart-listbox"
+                                aria-autocomplete="list"
+                                aria-describedby="smart-note"
+                                autocomplete="off"
+                                spellcheck="false"
+                                placeholder="e.g. 2021 crv or 17-character VIN"
+                            >
+                            <ul id="smart-listbox" class="suggestions" role="listbox" aria-label="Matching vehicles" hidden></ul>
+                        </div>
+                        <button id="decode-vin-btn" type="submit" class="btn btn-primary" hidden>Decode VIN</button>
+                    </div>
+                    <p id="smart-note" class="field-hint">A 17-character VIN is sent to NHTSA for decoding. We don't store or log VINs.</p>
+                </div>
+
+                <p id="smart-loading" class="status-text" aria-live="polite" hidden></p>
+
+                <div id="smart-error" class="alert alert-error" role="alert" hidden>
+                    <p id="smart-error-text"></p>
+                </div>
+            </form>
+
+            <p class="divider"><span>or choose from the list</span></p>
+
             <form id="selector-form" class="stack" novalidate>
                 <div class="field">
                     <label for="year-select">Year</label>
@@ -67,7 +100,41 @@
             </p>
         </section>
 
-        <!-- Screen 2: Covered Result -->
+        <!-- Screen 2: Trim-only step (when VIN or search matches a model needing trim) -->
+        <section id="trim-step-screen" class="card" aria-labelledby="trim-step-heading" hidden>
+            <h2 id="trim-step-heading" tabindex="-1">Select trim or seating</h2>
+            <p id="trim-step-subtitle" class="subtitle">Choose the trim or seating layout that matches your vehicle.</p>
+
+            <div class="plate" aria-label="Selected vehicle">
+                <span id="trim-plate-year" class="plate-year"></span>
+                <div class="plate-body">
+                    <span id="trim-plate-name" class="plate-name"></span>
+                </div>
+            </div>
+
+            <form id="trim-step-form" class="stack" novalidate>
+                <div class="field">
+                    <label for="trim-step-select">Trim or seating</label>
+                    <select id="trim-step-select" name="trim">
+                        <option value="">Select trim or seating</option>
+                    </select>
+                </div>
+
+                <p id="trim-step-loading" class="status-text" aria-live="polite" hidden></p>
+
+                <div id="trim-step-error" class="alert alert-error" role="alert" hidden>
+                    <p id="trim-step-error-text"></p>
+                </div>
+
+                <button id="trim-step-submit-btn" type="submit" class="btn btn-primary" disabled>Check fit</button>
+            </form>
+
+            <div class="actions">
+                <button id="trim-change-btn" type="button" class="btn btn-secondary">Change vehicle</button>
+            </div>
+        </section>
+
+        <!-- Screen 3: Covered Result -->
         <section id="result-screen" class="card" aria-labelledby="result-heading" hidden>
             <h2 id="result-heading" tabindex="-1">Floor mats for your vehicle</h2>
 

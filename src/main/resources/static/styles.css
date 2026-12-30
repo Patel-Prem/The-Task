@@ -109,6 +109,103 @@ h2:focus {
     gap: 16px;
 }
 
+/* Smart search & VIN box */
+.smart-box {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.smart-row {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.combobox-wrap {
+    position: relative;
+    flex: 1;
+}
+
+.suggestions {
+    position: absolute;
+    z-index: 20;
+    left: 0;
+    right: 0;
+    top: calc(100% + 4px);
+    margin: 0;
+    padding: 4px 0;
+    list-style: none;
+    background-color: var(--surface);
+    border: 1.5px solid var(--navy);
+    border-radius: 8px;
+    box-shadow: 0 8px 20px rgba(16, 32, 56, 0.14);
+    max-height: 280px;
+    overflow-y: auto;
+}
+
+.suggestion-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 12px;
+    cursor: pointer;
+    font-size: 0.95rem;
+}
+
+.suggestion-item:hover,
+.suggestion-item.is-active {
+    background-color: var(--accent);
+    color: var(--navy);
+}
+
+.suggestion-label {
+    font-weight: 600;
+}
+
+.suggestion-badge {
+    font-size: 0.75rem;
+    font-weight: 700;
+    padding: 2px 6px;
+    border-radius: 4px;
+    background-color: var(--bg);
+    color: var(--navy-soft);
+    white-space: nowrap;
+}
+
+.suggestion-item.is-active .suggestion-badge,
+.suggestion-item:hover .suggestion-badge {
+    background-color: rgba(255, 255, 255, 0.75);
+    color: var(--navy);
+}
+
+.field-hint {
+    margin: 0;
+    font-size: 0.82rem;
+    color: var(--navy-soft);
+}
+
+.divider {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 18px 0;
+    color: var(--navy-soft);
+    font-size: 0.85rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.divider::before,
+.divider::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background-color: var(--border);
+}
+
 /* Form controls */
 .field {
     display: flex;
@@ -489,5 +586,10 @@ a:focus-visible {
 
     .actions .btn {
         width: auto;
+    }
+
+    .smart-row {
+        flex-direction: row;
+        align-items: stretch;
     }
 }
