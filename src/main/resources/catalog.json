@@ -1,0 +1,77 @@
+[
+  {
+    "make": "Toyota",
+    "model": "RAV4",
+    "yearFrom": 2019,
+    "yearTo": 2025,
+    "trims": ["Gas", "Hybrid"],
+    "covered": true
+  },
+  {
+    "make": "Toyota",
+    "model": "Camry",
+    "yearFrom": 2018,
+    "yearTo": 2024,
+    "covered": true
+  },
+  {
+    "make": "Honda",
+    "model": "CR-V",
+    "yearFrom": 2017,
+    "yearTo": 2022,
+    "trims": ["Gas", "Hybrid"],
+    "covered": true
+  },
+  {
+    "make": "Honda",
+    "model": "Civic",
+    "yearFrom": 2022,
+    "yearTo": 2025,
+    "covered": true
+  },
+  {
+    "make": "Honda",
+    "model": "Odyssey",
+    "yearFrom": 2018,
+    "yearTo": 2025,
+    "trims": ["7-Seat", "8-Seat"],
+    "covered": true
+  },
+  {
+    "make": "Ford",
+    "model": "F-150",
+    "yearFrom": 2021,
+    "yearTo": 2025,
+    "trims": ["Regular Cab", "SuperCab", "SuperCrew"],
+    "covered": true
+  },
+  {
+    "make": "Tesla",
+    "model": "Model Y",
+    "yearFrom": 2020,
+    "yearTo": 2025,
+    "trims": ["5-Seat", "7-Seat"],
+    "covered": true
+  },
+  {
+    "make": "Subaru",
+    "model": "Outback",
+    "yearFrom": 2020,
+    "yearTo": 2025,
+    "covered": true
+  },
+  {
+    "make": "Mazda",
+    "model": "Miata",
+    "yearFrom": 2016,
+    "yearTo": 2024,
+    "covered": false
+  },
+  {
+    "make": "Rivian",
+    "model": "R1T",
+    "yearFrom": 2022,
+    "yearTo": 2025,
+    "covered": false
+  }
+]
