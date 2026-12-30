@@ -38,6 +38,9 @@ class CatalogDataTest {
                 assertNotNull(layout.size(), name);
                 assertTrue(layout.size().length() > layout.size().frontOverhang() + layout.size().wheelbase(), name);
                 assertTrue("bed".equals(layout.tail()) == (layout.size().bed() != null), name);
+                assertTrue(layout.size().height() > layout.size().beltline(), name);
+                assertTrue(layout.size().beltline() > 0 && layout.size().roofWidth() > 0, name);
+                assertTrue(layout.size().glass() != null || "convertible".equals(layout.body()), name);
             }
         }
     }

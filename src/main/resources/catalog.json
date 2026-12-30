@@ -9,7 +9,7 @@
     "seats": [2, 3],
     "tail": "cargo",
     "body": "suv",
-    "size": { "length": 459, "width": 185, "wheelbase": 269, "frontOverhang": 92, "hood": 125 }
+    "size": { "length": 459, "width": 185, "wheelbase": 269, "frontOverhang": 92, "hood": 125, "height": 170, "beltline": 86, "glass": 39, "roofWidth": 101 }
   },
   {
     "make": "Toyota",
@@ -20,7 +20,7 @@
     "seats": [2, 3],
     "tail": "trunk",
     "body": "sedan",
-    "size": { "length": 489, "width": 183, "wheelbase": 283, "frontOverhang": 98, "hood": 139 }
+    "size": { "length": 489, "width": 183, "wheelbase": 283, "frontOverhang": 98, "hood": 139, "height": 148, "beltline": 80, "glass": 39, "roofWidth": 109 }
   },
   {
     "make": "Toyota",
@@ -31,7 +31,7 @@
     "seats": [2, 3],
     "tail": "trunk",
     "body": "sedan",
-    "size": { "length": 464, "width": 176, "wheelbase": 270, "frontOverhang": 94, "hood": 115 }
+    "size": { "length": 464, "width": 176, "wheelbase": 270, "frontOverhang": 94, "hood": 115, "height": 142, "beltline": 88, "glass": 38, "roofWidth": 102 }
   },
   {
     "make": "Toyota",
@@ -46,7 +46,7 @@
       "7-Seat": [2, 2, 3]
     },
     "body": "suv",
-    "size": { "length": 495, "width": 193, "wheelbase": 285, "frontOverhang": 99, "hood": 138 }
+    "size": { "length": 495, "width": 193, "wheelbase": 285, "frontOverhang": 99, "hood": 138, "height": 173, "beltline": 89, "glass": 40, "roofWidth": 112 }
   },
   {
     "make": "Honda",
@@ -58,7 +58,7 @@
     "seats": [2, 3],
     "tail": "cargo",
     "body": "suv",
-    "size": { "length": 459, "width": 185, "wheelbase": 266, "frontOverhang": 91, "hood": 114 }
+    "size": { "length": 459, "width": 185, "wheelbase": 266, "frontOverhang": 91, "hood": 114, "height": 168, "beltline": 89, "glass": 38, "roofWidth": 107 }
   },
   {
     "make": "Honda",
@@ -69,7 +69,7 @@
     "seats": [2, 3],
     "tail": "trunk",
     "body": "sedan",
-    "size": { "length": 467, "width": 180, "wheelbase": 274, "frontOverhang": 93, "hood": 126 }
+    "size": { "length": 467, "width": 180, "wheelbase": 274, "frontOverhang": 93, "hood": 126, "height": 142, "beltline": 77, "glass": 35, "roofWidth": 111 }
   },
   {
     "make": "Honda",
@@ -80,7 +80,7 @@
     "seats": [2, 3],
     "tail": "trunk",
     "body": "sedan",
-    "size": { "length": 488, "width": 191, "wheelbase": 283, "frontOverhang": 94, "hood": 134 }
+    "size": { "length": 488, "width": 191, "wheelbase": 283, "frontOverhang": 94, "hood": 134, "height": 145, "beltline": 83, "glass": 36, "roofWidth": 112 }
   },
   {
     "make": "Honda",
@@ -95,7 +95,7 @@
       "7-Seat": [2, 2, 3]
     },
     "body": "minivan",
-    "size": { "length": 521, "width": 200, "wheelbase": 300, "frontOverhang": 99, "hood": 106 }
+    "size": { "length": 521, "width": 200, "wheelbase": 300, "frontOverhang": 99, "hood": 106, "height": 173, "beltline": 92, "glass": 38, "roofWidth": 130 }
   },
   {
     "make": "Ford",
@@ -110,10 +110,10 @@
       "Regular Cab": [3]
     },
     "body": "pickup",
-    "size": { "length": 584, "width": 203, "wheelbase": 369, "frontOverhang": 96, "hood": 133, "bed": 168 },
+    "size": { "length": 584, "width": 203, "wheelbase": 369, "frontOverhang": 96, "hood": 133, "height": 192, "beltline": 96, "glass": 48, "roofWidth": 140, "bed": 168 },
     "sizeByTrim": {
-      "Regular Cab": { "length": 526, "width": 203, "wheelbase": 312, "frontOverhang": 96, "hood": 133, "bed": 198 },
-      "SuperCab": { "length": 584, "width": 203, "wheelbase": 369, "frontOverhang": 96, "hood": 133, "bed": 198 }
+      "Regular Cab": { "length": 526, "width": 203, "wheelbase": 312, "frontOverhang": 96, "hood": 133, "height": 192, "beltline": 96, "glass": 48, "roofWidth": 140, "bed": 198 },
+      "SuperCab": { "length": 584, "width": 203, "wheelbase": 369, "frontOverhang": 96, "hood": 133, "height": 192, "beltline": 96, "glass": 48, "roofWidth": 140, "bed": 198 }
     }
   },
   {
@@ -129,7 +129,7 @@
       "7-Seat": [2, 3, 2]
     },
     "body": "suv",
-    "size": { "length": 475, "width": 192, "wheelbase": 289, "frontOverhang": 85, "hood": 122 }
+    "size": { "length": 475, "width": 192, "wheelbase": 289, "frontOverhang": 85, "hood": 122, "height": 162, "beltline": 94, "glass": 42, "roofWidth": 120 }
   },
   {
     "make": "Tesla",
@@ -140,7 +140,7 @@
     "seats": [2, 3],
     "tail": "trunk",
     "body": "sedan",
-    "size": { "length": 469, "width": 185, "wheelbase": 288, "frontOverhang": 84, "hood": 117 }
+    "size": { "length": 469, "width": 185, "wheelbase": 288, "frontOverhang": 84, "hood": 117, "height": 144, "beltline": 84, "glass": 35, "roofWidth": 119 }
   },
   {
     "make": "Subaru",
@@ -151,7 +151,7 @@
     "seats": [2, 3],
     "tail": "cargo",
     "body": "suv",
-    "size": { "length": 486, "width": 190, "wheelbase": 275, "frontOverhang": 101, "hood": 131 }
+    "size": { "length": 486, "width": 190, "wheelbase": 275, "frontOverhang": 101, "hood": 131, "height": 169, "beltline": 81, "glass": 38, "roofWidth": 113 }
   },
   {
     "make": "Subaru",
@@ -162,7 +162,7 @@
     "seats": [2, 3],
     "tail": "cargo",
     "body": "suv",
-    "size": { "length": 463, "width": 182, "wheelbase": 267, "frontOverhang": 97, "hood": 123 }
+    "size": { "length": 463, "width": 182, "wheelbase": 267, "frontOverhang": 97, "hood": 123, "height": 173, "beltline": 92, "glass": 43, "roofWidth": 109 }
   },
   {
     "make": "Mazda",
@@ -173,7 +173,7 @@
     "seats": [2, 3],
     "tail": "cargo",
     "body": "suv",
-    "size": { "length": 455, "width": 184, "wheelbase": 270, "frontOverhang": 96, "hood": 130 }
+    "size": { "length": 455, "width": 184, "wheelbase": 270, "frontOverhang": 96, "hood": 130, "height": 168, "beltline": 90, "glass": 39, "roofWidth": 105 }
   },
   {
     "make": "Mazda",
@@ -185,7 +185,7 @@
     "seats": [2],
     "tail": "trunk",
     "body": "convertible",
-    "size": { "length": 391, "width": 173, "wheelbase": 231, "frontOverhang": 76, "hood": 148 }
+    "size": { "length": 391, "width": 173, "wheelbase": 231, "frontOverhang": 76, "hood": 148, "height": 124, "beltline": 69, "roofWidth": 112 }
   },
   {
     "make": "Hyundai",
@@ -197,7 +197,7 @@
     "seats": [2, 3],
     "tail": "cargo",
     "body": "suv",
-    "size": { "length": 463, "width": 186, "wheelbase": 276, "frontOverhang": 89, "hood": 119 }
+    "size": { "length": 463, "width": 186, "wheelbase": 276, "frontOverhang": 89, "hood": 119, "height": 163, "beltline": 88, "glass": 38, "roofWidth": 102 }
   },
   {
     "make": "Kia",
@@ -212,7 +212,7 @@
       "7-Seat": [2, 2, 3]
     },
     "body": "suv",
-    "size": { "length": 500, "width": 199, "wheelbase": 290, "frontOverhang": 95, "hood": 130 }
+    "size": { "length": 500, "width": 199, "wheelbase": 290, "frontOverhang": 95, "hood": 130, "height": 176, "beltline": 99, "glass": 42, "roofWidth": 114 }
   },
   {
     "make": "Jeep",
@@ -227,9 +227,9 @@
       "2-Door": [2, 2]
     },
     "body": "offroad",
-    "size": { "length": 462, "width": 188, "wheelbase": 301, "frontOverhang": 74, "hood": 159 },
+    "size": { "length": 462, "width": 188, "wheelbase": 301, "frontOverhang": 74, "hood": 159, "height": 187, "beltline": 81, "glass": 40, "roofWidth": 130 },
     "sizeByTrim": {
-      "2-Door": { "length": 407, "width": 188, "wheelbase": 246, "frontOverhang": 74, "hood": 159 }
+      "2-Door": { "length": 407, "width": 188, "wheelbase": 246, "frontOverhang": 74, "hood": 159, "height": 187, "beltline": 81, "glass": 40, "roofWidth": 130 }
     }
   },
   {
@@ -246,7 +246,7 @@
       "7-Seat": [2, 3, 2]
     },
     "body": "suv",
-    "size": { "length": 472, "width": 183, "wheelbase": 279, "frontOverhang": 91, "hood": 116 }
+    "size": { "length": 472, "width": 183, "wheelbase": 279, "frontOverhang": 91, "hood": 116, "height": 169, "beltline": 87, "glass": 39, "roofWidth": 105 }
   },
   {
     "make": "Rivian",
@@ -257,7 +257,7 @@
     "seats": [2, 3],
     "tail": "bed",
     "body": "pickup",
-    "size": { "length": 551, "width": 201, "wheelbase": 345, "frontOverhang": 90, "hood": 139, "bed": 137 }
+    "size": { "length": 551, "width": 201, "wheelbase": 345, "frontOverhang": 90, "hood": 139, "height": 198, "beltline": 97, "glass": 41, "roofWidth": 127, "bed": 137 }
   },
   {
     "make": "Smart",
