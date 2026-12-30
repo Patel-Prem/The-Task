@@ -4,7 +4,7 @@ A redesign of the TuxMat vehicle selector. Customers find their vehicle by year,
 
 **Live site:** <https://the-task.onrender.com/>
 
-This is a concept project with sample data. It is not an official TuxMat site and uses no TuxMat logos or photos.
+This is a concept project with sample data. It is not an official TuxMat site. The TuxMat name and logo belong to TuxMat and are used only for this task; no TuxMat photos are used.
 
 ## Stack
 
