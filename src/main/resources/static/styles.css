@@ -255,8 +255,14 @@ a:focus-visible {
     color: var(--error-text);
 }
 
-.alert-error .btn {
+.alert-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
     margin-top: 10px;
+}
+
+.alert-error .btn {
     min-height: 40px;
     font-size: 0.9rem;
 }

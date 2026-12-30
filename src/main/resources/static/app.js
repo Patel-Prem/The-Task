@@ -23,6 +23,7 @@
     const selectorError = document.getElementById("selector-error");
     const selectorErrorText = document.getElementById("selector-error-text");
     const selectorRetryBtn = document.getElementById("selector-retry-btn");
+    const selectorResetBtn = document.getElementById("selector-reset-btn");
     const unlistedLink = document.getElementById("unlisted-link");
 
     // Result elements
@@ -66,12 +67,71 @@
         currency: "USD"
     });
 
+    const STORAGE_KEY = "roadline.selectedVehicle";
+
     // Guard against out-of-order responses when selections change quickly
     let optionsRequestId = 0;
+    let restoreRequestId = 0;
     let lastRetryAction = null;
     let requestMode = "unlisted";
     let selectedVehicle = null;
     let isSubmitting = false;
+
+    function readSavedVehicle() {
+        try {
+            const raw = window.localStorage.getItem(STORAGE_KEY);
+            if (!raw) return null;
+            const parsed = JSON.parse(raw);
+            if (!isValidSavedVehicle(parsed)) {
+                clearSavedVehicle();
+                return null;
+            }
+            return {
+                year: parsed.year,
+                make: parsed.make,
+                model: parsed.model,
+                trim: parsed.trim || ""
+            };
+        } catch {
+            clearSavedVehicle();
+            return null;
+        }
+    }
+
+    function isValidSavedVehicle(value) {
+        if (!value || typeof value !== "object" || Array.isArray(value)) {
+            return false;
+        }
+        const validYear = typeof value.year === "string" && /^\d+$/.test(value.year);
+        const validMake = typeof value.make === "string" && value.make.trim().length > 0;
+        const validModel = typeof value.model === "string" && value.model.trim().length > 0;
+        const validTrim = value.trim === undefined || value.trim === null || typeof value.trim === "string";
+        return validYear && validMake && validModel && validTrim;
+    }
+
+    function saveVehicle(vehicle) {
+        try {
+            window.localStorage.setItem(
+                STORAGE_KEY,
+                JSON.stringify({
+                    year: String(vehicle.year),
+                    make: vehicle.make,
+                    model: vehicle.model,
+                    trim: vehicle.trim || ""
+                })
+            );
+        } catch {
+            // Storage blocked or full; ignore quietly
+        }
+    }
+
+    function clearSavedVehicle() {
+        try {
+            window.localStorage.removeItem(STORAGE_KEY);
+        } catch {
+            // Storage blocked; ignore quietly
+        }
+    }
 
     function showScreen(name, moveFocus = true) {
         Object.entries(screens).forEach(([key, section]) => {
@@ -95,11 +155,13 @@
     function hideSelectorError() {
         selectorError.hidden = true;
         selectorErrorText.textContent = "";
+        selectorResetBtn.hidden = true;
         lastRetryAction = null;
     }
 
-    function showSelectorError(message, retryAction) {
+    function showSelectorError(message, retryAction, showResetOption = false) {
         selectorErrorText.textContent = message;
+        selectorResetBtn.hidden = !showResetOption;
         selectorError.hidden = false;
         lastRetryAction = retryAction;
     }
@@ -313,6 +375,28 @@
         });
     }
 
+    function buildFitParams(vehicle) {
+        const params = new URLSearchParams({
+            year: vehicle.year,
+            make: vehicle.make,
+            model: vehicle.model
+        });
+        if (vehicle.trim) {
+            params.set("trim", vehicle.trim);
+        }
+        return params;
+    }
+
+    function showFitResult(vehicle, data, moveFocus = true) {
+        if (data.covered) {
+            renderPlate(resultPlateYear, resultPlateName, resultPlateTrim, vehicle);
+            renderProducts(data.products || []);
+            showScreen("result", moveFocus);
+        } else {
+            openRequestScreen("not-covered", vehicle, moveFocus);
+        }
+    }
+
     async function checkFit() {
         const vehicle = {
             year: yearSelect.value,
@@ -325,29 +409,14 @@
         setLoading("Checking fit…");
         checkFitBtn.disabled = true;
 
-        const params = new URLSearchParams({
-            year: vehicle.year,
-            make: vehicle.make,
-            model: vehicle.model
-        });
-        if (vehicle.trim) {
-            params.set("trim", vehicle.trim);
-        }
-
         try {
-            const response = await fetch(`/api/fit?${params}`);
+            const response = await fetch(`/api/fit?${buildFitParams(vehicle)}`);
             if (!response.ok) {
                 throw new Error("Could not check vehicle fit.");
             }
             const data = await response.json();
-
-            if (data.covered) {
-                renderPlate(resultPlateYear, resultPlateName, resultPlateTrim, vehicle);
-                renderProducts(data.products || []);
-                showScreen("result");
-            } else {
-                openRequestScreen("not-covered", vehicle);
-            }
+            saveVehicle(vehicle);
+            showFitResult(vehicle, data, true);
         } catch {
             showSelectorError("Couldn't check fit right now. Please try again.", checkFit);
         } finally {
@@ -357,6 +426,56 @@
                 (trimGroup.hidden || Boolean(trimSelect.value));
             checkFitBtn.disabled = !readyForFit;
         }
+    }
+
+    async function restoreSavedVehicle() {
+        const saved = readSavedVehicle();
+        if (!saved) {
+            loadYears();
+            return;
+        }
+
+        const requestId = ++restoreRequestId;
+        hideSelectorError();
+        setLoading("Restoring your saved vehicle…");
+        yearSelect.disabled = true;
+        resetFromMake();
+
+        try {
+            const response = await fetch(`/api/fit?${buildFitParams(saved)}`);
+            if (requestId !== restoreRequestId) return;
+
+            if (response.status === 400) {
+                clearSavedVehicle();
+                setLoading("");
+                loadYears();
+                return;
+            }
+
+            if (!response.ok) {
+                throw new Error("Restore failed.");
+            }
+
+            const data = await response.json();
+            if (requestId !== restoreRequestId) return;
+            setLoading("");
+            showFitResult(saved, data, false);
+        } catch {
+            if (requestId !== restoreRequestId) return;
+            setLoading("");
+            showSelectorError(
+                "Couldn't restore your saved vehicle. Check your connection and try again.",
+                restoreSavedVehicle,
+                true
+            );
+        }
+    }
+
+    function changeVehicle() {
+        restoreRequestId++;
+        clearSavedVehicle();
+        showScreen("selector", true);
+        loadYears();
     }
 
     function clearRequestMessages() {
@@ -370,7 +489,7 @@
         requestSuccessText.textContent = "";
     }
 
-    function openRequestScreen(mode, vehicle = null) {
+    function openRequestScreen(mode, vehicle = null, moveFocus = true) {
         requestMode = mode;
         selectedVehicle = vehicle;
 
@@ -395,7 +514,7 @@
             unlistedFields.hidden = false;
         }
 
-        showScreen("request");
+        showScreen("request", moveFocus);
     }
 
     function parseYearPayload(raw) {
@@ -543,13 +662,21 @@
         }
     });
 
+    selectorResetBtn.addEventListener("click", () => {
+        restoreRequestId++;
+        clearSavedVehicle();
+        loadYears();
+    });
+
     unlistedLink.addEventListener("click", (event) => {
         event.preventDefault();
+        restoreRequestId++;
+        setLoading("");
         openRequestScreen("unlisted");
     });
 
-    resultChangeBtn.addEventListener("click", () => showScreen("selector"));
-    requestChangeBtn.addEventListener("click", () => showScreen("selector"));
+    resultChangeBtn.addEventListener("click", changeVehicle);
+    requestChangeBtn.addEventListener("click", changeVehicle);
     requestForm.addEventListener("submit", submitVehicleRequest);
 
     async function loadVersion() {
@@ -565,8 +692,8 @@
         }
     }
 
-    // Initial load: do NOT move focus on first page load
+    // Initial load: restore saved vehicle without moving focus, or load years
     showScreen("selector", false);
-    loadYears();
+    restoreSavedVehicle();
     loadVersion();
 })();

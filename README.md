@@ -81,7 +81,8 @@ From [`src/main/resources/catalog.json`](src/main/resources/catalog.json):
 - **Static JSON catalog:** Loaded once at startup with Jackson 3 (`tools.jackson.*`); trims are stored only where they change mat fit.
 - **Strict request validation:** `VehicleRequestDto` strips whitespace in its compact constructor (converting blank strings to `null`) before Bean Validation runs; `@ValidYear` enforces `1980` through `current year + 1`, and `@Email` requires a dot in the domain.
 - **Safe SQL column names:** Entity columns use `vehicle_year` and `vehicle_trim` to avoid reserved-word conflicts across H2 and PostgreSQL.
-- **Frontend safety & accessibility:** Zero build step; all API/user text is inserted via `textContent` (never `innerHTML`); SKUs are never shown; prices are labelled as sample prices; focus moves to the new screen's heading on transitions (not on initial load); submit button disables while sending; failed loads offer a **Try again** button.
+- **Frontend safety & accessibility:** Zero build step; all API/user text is inserted via `textContent` (never `innerHTML`); SKUs are never shown; prices are labelled as sample prices; focus moves to the new screen's heading on transitions (not on initial load or restore); submit button disables while sending; failed loads offer a **Try again** button.
+- **Remembered vehicle (`localStorage`):** After a successful `/api/fit` check (covered or uncovered catalog vehicles), only `year`, `make`, `model`, and `trim` are saved under `roadline.selectedVehicle` (never products or email). On reload, the app shows a loading message, re-checks `/api/fit`, and restores the right screen without moving focus. **Change vehicle** clears the saved entry and resets the selector. Blocked storage, corrupt data, or a `400` response falls back to the selector (clearing corrupt/`400` entries); network or `5xx` errors keep the saved value and offer **Try again** and **Choose another vehicle**.
 - **`spring.jpa.open-in-view=false`:** Keeps database sessions scoped to repository operations rather than view rendering.
 
 ## Known Limits
@@ -90,7 +91,6 @@ From [`src/main/resources/catalog.json`](src/main/resources/catalog.json):
 - Sample product names, prices, and pure-CSS mat shapes (not real product photos or pricing).
 - Local file-based H2 storage is lost on ephemeral container restarts unless `SPRING_DATASOURCE_URL` points to PostgreSQL.
 - No rate limiting or duplicate-request deduplication on `POST /api/requests`.
-- Remember-vehicle (`localStorage`) is **not yet built**.
 - VIN search is **not yet built**.
 
 ## AI Tools
