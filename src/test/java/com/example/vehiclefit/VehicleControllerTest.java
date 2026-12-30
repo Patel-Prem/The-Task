@@ -102,7 +102,7 @@ class VehicleControllerTest {
                         .param("trim", "Hybrid"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.covered").value(true))
-                .andExpect(jsonPath("$.products", hasSize(3)))
+                .andExpect(jsonPath("$.products", hasSize(4)))
                 .andExpect(jsonPath("$.products[0].sku").value("MAT-CABIN-2"))
                 .andExpect(jsonPath("$.layout.seats", contains(2, 3)))
                 .andExpect(jsonPath("$.layout.tail").value("cargo"));
@@ -116,7 +116,7 @@ class VehicleControllerTest {
                         .param("model", "Camry"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.covered").value(true))
-                .andExpect(jsonPath("$.products", hasSize(3)));
+                .andExpect(jsonPath("$.products", hasSize(4)));
     }
 
     @Test
@@ -182,7 +182,7 @@ class VehicleControllerTest {
                         .param("trim", "HYBRID"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.covered").value(true))
-                .andExpect(jsonPath("$.products", hasSize(3)));
+                .andExpect(jsonPath("$.products", hasSize(4)));
     }
 
     @Test
@@ -238,7 +238,7 @@ class VehicleControllerTest {
                         .param("trim", "5-Seat"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.layout.seats", contains(2, 3)))
-                .andExpect(jsonPath("$.products[*].name", contains("Full Cabin Set", "Front Row Mats", "Cargo Liner")));
+                .andExpect(jsonPath("$.products[*].name", contains("Full Cabin Set", "Front Row Mats", "Second Row Mat", "Cargo Liner")));
 
         mockMvc.perform(get("/api/fit")
                         .param("year", "2023")
@@ -249,7 +249,7 @@ class VehicleControllerTest {
                 .andExpect(jsonPath("$.layout.seats", contains(2, 3, 2)))
                 .andExpect(jsonPath("$.products[0].zones", contains("row1", "row2", "row3")))
                 .andExpect(jsonPath("$.products[*].name",
-                        contains("Full Cabin Set", "Front Row Mats", "Third Row Mat", "Cargo Liner")));
+                        contains("Full Cabin Set", "Front Row Mats", "Second Row Mat", "Third Row Mat", "Cargo Liner")));
     }
 
     @Test

@@ -130,6 +130,11 @@ public class CatalogService {
         products.add(new Product("MAT-FRONT", "Front Row Mats",
                 rowCount > 1 ? "Just the driver and passenger side." : "Everything in front of the seats.",
                 new BigDecimal("129.99"), List.of("row1")));
+        if (rowCount > 1) {
+            products.add(new Product("MAT-ROW2", "Second Row Mat",
+                    "One piece for the second row.",
+                    new BigDecimal("109.99"), List.of("row2")));
+        }
         if (rowCount == 3) {
             products.add(new Product("MAT-ROW3", "Third Row Mat",
                     "One piece for the back seats.",

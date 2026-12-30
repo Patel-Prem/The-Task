@@ -8,6 +8,7 @@ import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -37,6 +38,27 @@ class CatalogDataTest {
                 assertNotNull(layout.size(), name);
                 assertTrue(layout.size().length() > layout.size().frontOverhang() + layout.size().wheelbase(), name);
                 assertTrue("bed".equals(layout.tail()) == (layout.size().bed() != null), name);
+            }
+        }
+    }
+
+    @Test
+    void everyMatAreaCanBeBoughtOnItsOwn() {
+        for (String tail : List.of("cargo", "trunk", "bed")) {
+            for (List<Integer> seats : List.of(List.of(2), List.of(2, 3), List.of(2, 3, 2))) {
+                List<String> areas = new ArrayList<>();
+                for (int row = 1; row <= seats.size(); row++) {
+                    areas.add("row" + row);
+                }
+                if (!"bed".equals(tail)) {
+                    areas.add(tail);
+                }
+
+                List<String> soldAlone = CatalogService.productsFor(new CabinLayout(seats, tail, null, null)).stream()
+                        .filter(product -> product.zones().size() == 1)
+                        .map(product -> product.zones().get(0))
+                        .toList();
+                assertEquals(areas, soldAlone, seats + " " + tail);
             }
         }
     }

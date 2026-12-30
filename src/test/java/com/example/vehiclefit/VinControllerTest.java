@@ -63,7 +63,7 @@ class VinControllerTest {
                 .andExpect(jsonPath("$.make").value("Toyota"))
                 .andExpect(jsonPath("$.model").value("RAV4"))
                 .andExpect(jsonPath("$.trim").value("Hybrid"))
-                .andExpect(jsonPath("$.products", hasSize(3)));
+                .andExpect(jsonPath("$.products", hasSize(4)));
 
         verify(vinClient).decode("2T3BWRFV8NW123456");
     }
