@@ -86,7 +86,7 @@ public class VinController {
                     vehicle.model(),
                     null,
                     List.of(),
-                    catalogService.getSampleProducts()
+                    CatalogService.productsFor(vehicle.layoutFor(null))
             ));
         }
 
@@ -110,7 +110,7 @@ public class VinController {
                 vehicle.model(),
                 matchedTrim,
                 vehicle.trims(),
-                catalogService.getSampleProducts()
+                CatalogService.productsFor(vehicle.layoutFor(matchedTrim))
         ));
     }
 

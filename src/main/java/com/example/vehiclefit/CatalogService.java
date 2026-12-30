@@ -11,7 +11,9 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.math.BigDecimal;
+import java.time.Year;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
@@ -25,12 +27,9 @@ public class CatalogService {
 
     private static final int MAX_SEARCH_RESULTS = 8;
     private static final Pattern YEAR_TOKEN = Pattern.compile("\\b(19|20)\\d{2}\\b");
-    private static final Pattern VIN_LIKE = Pattern.compile("^[A-Za-z0-9]{17}$");
-
-    private static final List<Product> SAMPLE_PRODUCTS = List.of(
-            new Product("MAT-AW-001", "All-Weather Front & Rear Floor Mats", new BigDecimal("149.99")),
-            new Product("MAT-CL-002", "Custom-Fit Cargo Liner", new BigDecimal("119.99"))
-    );
+    private static final Pattern SHORT_YEAR_TOKEN = Pattern.compile("(?<=^|\\s)'?(\\d{2})(?=\\s|$)");
+    // VINs never contain I, O or Q and end in digits, so "2022 hyundai tucson" (also 17 characters) is not one
+    private static final Pattern VIN_LIKE = Pattern.compile("^[A-HJ-NPR-Za-hj-npr-z0-9]{13}\\d{4}$");
 
     private final List<Vehicle> vehicles;
 
@@ -98,25 +97,54 @@ public class CatalogService {
 
         Optional<Vehicle> match = findVehicle(year, cleanMake, cleanModel);
         if (match.isEmpty() || !match.get().covered()) {
-            return new FitResponse(false, List.of());
+            return FitResponse.notCovered();
         }
 
         Vehicle vehicle = match.get();
+        String catalogTrim = null;
         if (!vehicle.trims().isEmpty()) {
             if (cleanTrim == null) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "trim is required for this vehicle");
             }
-            boolean validTrim = vehicle.trims().stream().anyMatch(t -> t.equalsIgnoreCase(cleanTrim));
-            if (!validTrim) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown trim: " + cleanTrim);
-            }
+            catalogTrim = vehicle.trims().stream()
+                    .filter(t -> t.equalsIgnoreCase(cleanTrim))
+                    .findFirst()
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown trim: " + cleanTrim));
         }
 
-        return new FitResponse(true, SAMPLE_PRODUCTS);
+        CabinLayout layout = vehicle.layoutFor(catalogTrim);
+        return new FitResponse(true, productsFor(layout), layout);
     }
 
-    public List<Product> getSampleProducts() {
-        return SAMPLE_PRODUCTS;
+    /** Sample products depend on the cabin: how many rows it has and what is behind them. */
+    static List<Product> productsFor(CabinLayout layout) {
+        int rowCount = layout.seats().size();
+        List<String> rows = IntStream.rangeClosed(1, rowCount).mapToObj(i -> "row" + i).toList();
+        List<Product> products = new ArrayList<>();
+
+        if (rowCount > 1) {
+            products.add(new Product("MAT-CABIN-" + rowCount, "Full Cabin Set",
+                    "Mats for all " + rowCount + " rows.",
+                    new BigDecimal(rowCount == 2 ? "229.99" : "299.99"), rows));
+        }
+        products.add(new Product("MAT-FRONT", "Front Row Mats",
+                rowCount > 1 ? "Just the driver and passenger side." : "Everything in front of the seats.",
+                new BigDecimal("129.99"), List.of("row1")));
+        if (rowCount == 3) {
+            products.add(new Product("MAT-ROW3", "Third Row Mat",
+                    "One piece for the back seats.",
+                    new BigDecimal("89.99"), List.of("row3")));
+        }
+        if ("cargo".equals(layout.tail())) {
+            products.add(new Product("MAT-CARGO", "Cargo Liner",
+                    "Raised edges to hold spills behind the seats.",
+                    new BigDecimal("119.99"), List.of("cargo")));
+        } else if ("trunk".equals(layout.tail())) {
+            products.add(new Product("MAT-TRUNK", "Trunk Liner",
+                    "Raised edges to hold spills in the trunk.",
+                    new BigDecimal("109.99"), List.of("trunk")));
+        }
+        return List.copyOf(products);
     }
 
     public List<SearchResult> search(String query) {
@@ -128,39 +156,64 @@ public class CatalogService {
             return List.of();
         }
 
-        Matcher yearMatcher = YEAR_TOKEN.matcher(query);
         Integer queryYear = null;
-        String textPart = query;
-        if (yearMatcher.find()) {
-            queryYear = Integer.parseInt(yearMatcher.group());
-            textPart = query.substring(0, yearMatcher.start()) + " " + query.substring(yearMatcher.end());
+        String text = query;
+        Matcher fullYear = YEAR_TOKEN.matcher(query);
+        Matcher shortYear = SHORT_YEAR_TOKEN.matcher(query);
+        if (fullYear.find()) {
+            queryYear = Integer.parseInt(fullYear.group());
+            text = cut(query, fullYear);
+        } else if (shortYear.find() && isPlausibleShortYear(shortYear.group(1))) {
+            queryYear = 2000 + Integer.parseInt(shortYear.group(1));
+            text = cut(query, shortYear);
         }
 
-        String normalizedText = normalizeKey(textPart);
-        if (normalizedText.isEmpty() && queryYear == null) {
+        List<String> words = Arrays.stream(text.trim().split("\\s+"))
+                .map(CatalogService::normalizeKey)
+                .filter(word -> !word.isEmpty())
+                .toList();
+        if (words.isEmpty() && queryYear == null) {
             return List.of();
         }
 
+        List<Vehicle> matches = vehicles.stream().filter(v -> matchesWords(v, words)).toList();
+        String joinedWords = String.join("", words);
+
+        // Newest year of every match first, then the next year of each, so one model can't fill the list
         List<SearchResult> results = new ArrayList<>();
-        for (Vehicle vehicle : vehicles) {
-            String makeAndModel = normalizeKey(vehicle.make() + vehicle.model());
-            if (!normalizedText.isEmpty() && !makeAndModel.contains(normalizedText)) {
-                continue;
-            }
-            if (queryYear != null) {
-                if (vehicle.includesYear(queryYear)) {
-                    results.add(new SearchResult(queryYear, vehicle.make(), vehicle.model(), vehicle.trims(), vehicle.covered()));
+        int longestRange = matches.stream().mapToInt(v -> v.yearTo() - v.yearFrom() + 1).max().orElse(0);
+        for (int offset = 0; offset < (queryYear == null ? longestRange : 1); offset++) {
+            for (Vehicle vehicle : matches) {
+                int year = queryYear == null ? vehicle.yearTo() - offset : queryYear;
+                if (vehicle.includesYear(year) && results.size() < MAX_SEARCH_RESULTS) {
+                    results.add(new SearchResult(year, vehicle.make(), vehicle.model(), vehicle.trims(),
+                            trimNamedIn(vehicle, joinedWords), vehicle.covered()));
                 }
-            } else {
-                for (int y = vehicle.yearTo(); y >= vehicle.yearFrom() && results.size() < MAX_SEARCH_RESULTS; y--) {
-                    results.add(new SearchResult(y, vehicle.make(), vehicle.model(), vehicle.trims(), vehicle.covered()));
-                }
-            }
-            if (results.size() >= MAX_SEARCH_RESULTS) {
-                break;
             }
         }
-        return results.stream().limit(MAX_SEARCH_RESULTS).toList();
+        return results;
+    }
+
+    private static boolean matchesWords(Vehicle vehicle, List<String> words) {
+        String searchable = normalizeKey(vehicle.make() + vehicle.model()
+                + " " + String.join(" ", vehicle.aliases())
+                + " " + String.join(" ", vehicle.trims()));
+        return words.stream().allMatch(searchable::contains);
+    }
+
+    private static String trimNamedIn(Vehicle vehicle, String joinedWords) {
+        return vehicle.trims().stream()
+                .filter(trim -> joinedWords.contains(normalizeKey(trim)))
+                .findFirst()
+                .orElse(null);
+    }
+
+    private static boolean isPlausibleShortYear(String twoDigits) {
+        return 2000 + Integer.parseInt(twoDigits) <= Year.now().getValue() + 1;
+    }
+
+    private static String cut(String text, Matcher match) {
+        return text.substring(0, match.start()) + " " + text.substring(match.end());
     }
 
     public Optional<Vehicle> findVehicleNormalized(int year, String make, String model) {
@@ -169,7 +222,8 @@ public class CatalogService {
         return vehicles.stream()
                 .filter(v -> v.includesYear(year)
                         && normalizeKey(v.make()).equals(targetMake)
-                        && normalizeKey(v.model()).equals(targetModel))
+                        && (normalizeKey(v.model()).equals(targetModel)
+                        || v.aliases().stream().anyMatch(alias -> normalizeKey(alias).equals(targetModel))))
                 .findFirst();
     }
 

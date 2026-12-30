@@ -53,32 +53,24 @@ docker run --rm -p 8080:8080 -e RENDER_GIT_COMMIT=abcdef1234567890 vehicle-fit-s
 | Method & Path | Description |
 | --- | --- |
 | `GET /api/options` | Optional `year`, `make`, `model` query params. Returns the next list of choices as a JSON array (`[]` when no trim step is needed or vehicle is unknown). Returns `400` for out-of-order params or non-numeric `year`. |
-| `GET /api/search` | Query param `q` (e.g. `2021 crv`). Matches catalog vehicles ignoring case, spaces, and hyphens (capped at 8 results; returns `[]` for blank/short queries or 17-character VINs). |
+| `GET /api/search` | Query param `q`. Understands `2021 crv`, `crv 21`, `mx5` and `f150 supercrew`; ignores case, spaces and hyphens. `trim` is filled in when the text names one. At most 8 results; `[]` for blank, very short or VIN input. |
 | `POST /api/vin` | JSON body `{"vin": "..."}`. Accepts spaces and lowercase; calls NHTSA vPIC `DecodeVinValues` from the backend with a 4s timeout. Returns `COVERED`, `TRIM_REQUIRED`, `NOT_COVERED`, or `UNKNOWN`; `400` for invalid/undecodable VIN; `502` if vPIC is unavailable. Uses `POST` so VINs are not logged in URLs. |
-| `GET /api/fit` | Required `year`, `make`, `model` and optional `trim`. Returns `{"covered": boolean, "products": [...]}` (`200` with `covered: false` for uncovered/unknown vehicles; `400` when a required trim is missing/invalid or `year` is non-numeric). |
+| `GET /api/fit` | Required `year`, `make`, `model` and optional `trim`. Returns `{"covered", "products", "layout"}`. `layout` holds the seats per row and what is behind them (`cargo`, `trunk` or `bed`); each product lists the `zones` it covers. Uncovered and unknown vehicles return `200` with `covered: false`; a missing or invalid trim, or a non-numeric year, returns `400`. |
 | `POST /api/requests` | JSON body `{year, make, model, trim?, email}`. Validates with Bean Validation, saves via JPA, returns `201 {"id": ..., "message": "Request saved"}` or `400` with field-level messages. No endpoint lists saved emails. |
 | `GET /api/version` | Returns `{"version": "<7-char commit or local>"}`. |
 
 ## Vehicles to Try
 
-From [`src/main/resources/catalog.json`](src/main/resources/catalog.json):
+The full list is in [`catalog.json`](src/main/resources/catalog.json).
 
-- **Covered with trim/seating:**
-  - `2019–2025` Toyota RAV4 (`Gas`, `Hybrid`)
-  - `2017–2022` Honda CR-V (`Gas`, `Hybrid`)
-  - `2018–2025` Honda Odyssey (`7-Seat`, `8-Seat`)
-  - `2021–2025` Ford F-150 (`Regular Cab`, `SuperCab`, `SuperCrew`)
-  - `2020–2025` Tesla Model Y (`5-Seat`, `7-Seat`)
-- **Covered without trim (skips trim step):**
-  - `2018–2024` Toyota Camry
-  - `2022–2025` Honda Civic
-  - `2020–2025` Subaru Outback
-- **Uncovered (`covered: false`, opens request form):**
-  - `2016–2024` Mazda Miata
-  - `2022–2025` Rivian R1T
-- **Unknown / unlisted:**
-  - `2010` Toyota RAV4 via `/api/fit` returns `covered: false`
-  - **My vehicle isn't listed** opens the request form with editable year, make, model, trim, and email fields
+| Try | What it shows |
+| --- | --- |
+| 2023 Tesla Model Y, `5-Seat` then `7-Seat` | Seating changes the products |
+| 2022 Ford F-150, `Regular Cab` then `SuperCrew` | One row of mats or two |
+| 2021 Toyota Camry | No trim step, because it wouldn't change the fit |
+| 2018 Smart Fortwo, 2022 Ferrari Roma, 2024 Lotus Emira | Not covered yet: request by email |
+| Search `crv 21` or `2022 f150 supercrew` | Short years, nicknames and trims |
+| VIN `5YJ3E1EA7KF317000` | Decodes to a 2019 Tesla Model 3 |
 
 ## Design Decisions
 
@@ -93,11 +85,11 @@ From [`src/main/resources/catalog.json`](src/main/resources/catalog.json):
 
 ## Known Limits
 
-- Mock catalog of 10 vehicles in `catalog.json` (not connected to a live inventory system).
+- Mock catalog of 23 vehicles in `catalog.json` (not connected to a live inventory system). The "not covered" examples are makes I didn't find in TuxMat's own selector in December 2026.
 - Sample product names, prices, and pure-CSS mat shapes (not real product photos or pricing).
 - Local file-based H2 storage is lost on ephemeral container restarts unless `SPRING_DATASOURCE_URL` points to PostgreSQL.
 - No rate limiting or duplicate-request deduplication on `POST /api/requests`.
-- NHTSA vPIC occasionally differs in model naming (e.g. returns `MX-5` for Mazda Miata) or omits seat counts (e.g. Honda Odyssey), in which case the app asks for trim/seating or opens the prefilled request form.
+- NHTSA vPIC occasionally omits seat counts (e.g. Honda Odyssey), in which case the app asks for trim/seating or opens the prefilled request form.
 
 ## AI Tools
 

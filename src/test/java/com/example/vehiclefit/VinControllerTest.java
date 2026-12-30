@@ -63,7 +63,7 @@ class VinControllerTest {
                 .andExpect(jsonPath("$.make").value("Toyota"))
                 .andExpect(jsonPath("$.model").value("RAV4"))
                 .andExpect(jsonPath("$.trim").value("Hybrid"))
-                .andExpect(jsonPath("$.products", hasSize(2)));
+                .andExpect(jsonPath("$.products", hasSize(3)));
 
         verify(vinClient).decode("2T3BWRFV8NW123456");
     }
@@ -168,11 +168,37 @@ class VinControllerTest {
 
     @Test
     void returnsNotCoveredAndUnknownVehiclesProperly() throws Exception {
-        when(vinClient.decode("7PDSGABA8NN000001")).thenReturn(Optional.of(new VinDecodeResult(
-                2023, "RIVIAN", "R1T", "Adventure",
-                "Electric", null, "BEV (Battery Electric Vehicle)", "Crew/Super Crew/Crew Max", "5"
+        when(vinClient.decode("ZFF98RNA8N0000001")).thenReturn(Optional.of(new VinDecodeResult(
+                2022, "FERRARI", "Roma", null,
+                "Gasoline", null, null, null, "4"
         )));
-        // Live vPIC returns "MX-5" for Mazda Miata, so it opens the prefilled request form as UNKNOWN
+        when(vinClient.decode("ZPBUA1ZL8NLA00001")).thenReturn(Optional.of(new VinDecodeResult(
+                2022, "LAMBORGHINI", "Urus", "Base",
+                "Gasoline", null, null, null, "5"
+        )));
+
+        mockMvc.perform(post("/api/vin")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"vin\":\"ZFF98RNA8N0000001\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("NOT_COVERED"))
+                .andExpect(jsonPath("$.make").value("Ferrari"))
+                .andExpect(jsonPath("$.model").value("Roma"));
+
+        mockMvc.perform(post("/api/vin")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"vin\":\"ZPBUA1ZL8NLA00001\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("UNKNOWN"))
+                .andExpect(jsonPath("$.year").value(2022))
+                .andExpect(jsonPath("$.make").value("LAMBORGHINI"))
+                .andExpect(jsonPath("$.model").value("Urus"))
+                .andExpect(jsonPath("$.trim").value("Base"));
+    }
+
+    @Test
+    void matchesModelByAliasWhenVpicNamesItDifferently() throws Exception {
+        // Live vPIC returns "MX-5" for the Mazda MX-5 Miata
         when(vinClient.decode("JM1NDAM79N0123456")).thenReturn(Optional.of(new VinDecodeResult(
                 2022, "MAZDA", "MX-5", "Grand Touring",
                 "Gasoline", null, null, "Not Applicable", "2"
@@ -180,21 +206,11 @@ class VinControllerTest {
 
         mockMvc.perform(post("/api/vin")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"vin\":\"7PDSGABA8NN000001\"}"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("NOT_COVERED"))
-                .andExpect(jsonPath("$.make").value("Rivian"))
-                .andExpect(jsonPath("$.model").value("R1T"));
-
-        mockMvc.perform(post("/api/vin")
-                        .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"vin\":\"JM1NDAM79N0123456\"}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("UNKNOWN"))
-                .andExpect(jsonPath("$.year").value(2022))
-                .andExpect(jsonPath("$.make").value("MAZDA"))
-                .andExpect(jsonPath("$.model").value("MX-5"))
-                .andExpect(jsonPath("$.trim").value("Grand Touring"));
+                .andExpect(jsonPath("$.status").value("COVERED"))
+                .andExpect(jsonPath("$.model").value("MX-5 Miata"))
+                .andExpect(jsonPath("$.products", hasSize(2)));
     }
 
     @Test

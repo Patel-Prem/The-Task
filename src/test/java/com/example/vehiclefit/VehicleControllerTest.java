@@ -24,16 +24,17 @@ class VehicleControllerTest {
     void optionsWithoutParamsReturnsYearsDescending() throws Exception {
         mockMvc.perform(get("/api/options"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0]").value("2025"))
+                .andExpect(jsonPath("$[0]").value("2026"))
                 .andExpect(jsonPath("$", hasItem("2016")))
-                .andExpect(jsonPath("$", hasSize(10)));
+                .andExpect(jsonPath("$", hasSize(11)));
     }
 
     @Test
     void optionsWithYearReturnsMatchingMakes() throws Exception {
         mockMvc.perform(get("/api/options").param("year", "2024"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", contains("Ford", "Honda", "Mazda", "Rivian", "Subaru", "Tesla", "Toyota")));
+                .andExpect(jsonPath("$", contains("Ferrari", "Ford", "Honda", "Hyundai", "Jeep", "Kia", "Lotus",
+                        "Mazda", "Rivian", "Subaru", "Tesla", "Toyota", "Volkswagen")));
     }
 
     @Test
@@ -42,7 +43,7 @@ class VehicleControllerTest {
                         .param("year", "2022")
                         .param("make", "Honda"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", contains("Civic", "CR-V", "Odyssey")));
+                .andExpect(jsonPath("$", contains("Accord", "Civic", "CR-V", "Odyssey")));
     }
 
     @Test
@@ -101,8 +102,10 @@ class VehicleControllerTest {
                         .param("trim", "Hybrid"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.covered").value(true))
-                .andExpect(jsonPath("$.products", hasSize(2)))
-                .andExpect(jsonPath("$.products[0].sku").value("MAT-AW-001"));
+                .andExpect(jsonPath("$.products", hasSize(3)))
+                .andExpect(jsonPath("$.products[0].sku").value("MAT-CABIN-2"))
+                .andExpect(jsonPath("$.layout.seats", contains(2, 3)))
+                .andExpect(jsonPath("$.layout.tail").value("cargo"));
     }
 
     @Test
@@ -113,15 +116,15 @@ class VehicleControllerTest {
                         .param("model", "Camry"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.covered").value(true))
-                .andExpect(jsonPath("$.products", hasSize(2)));
+                .andExpect(jsonPath("$.products", hasSize(3)));
     }
 
     @Test
     void fitReturnsNotCoveredForUncoveredVehicle() throws Exception {
         mockMvc.perform(get("/api/fit")
                         .param("year", "2023")
-                        .param("make", "Mazda")
-                        .param("model", "Miata"))
+                        .param("make", "Ferrari")
+                        .param("model", "Roma"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.covered").value(false))
                 .andExpect(jsonPath("$.products", hasSize(0)));
@@ -179,7 +182,7 @@ class VehicleControllerTest {
                         .param("trim", "HYBRID"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.covered").value(true))
-                .andExpect(jsonPath("$.products", hasSize(2)));
+                .andExpect(jsonPath("$.products", hasSize(3)));
     }
 
     @Test
@@ -224,5 +227,70 @@ class VehicleControllerTest {
         mockMvc.perform(get("/api/search").param("q", "2T3BWRFV8NW123456"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(0)));
+    }
+
+    @Test
+    void fitProductsAndLayoutChangeWithSeating() throws Exception {
+        mockMvc.perform(get("/api/fit")
+                        .param("year", "2023")
+                        .param("make", "Tesla")
+                        .param("model", "Model Y")
+                        .param("trim", "5-Seat"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.layout.seats", contains(2, 3)))
+                .andExpect(jsonPath("$.products[*].name", contains("Full Cabin Set", "Front Row Mats", "Cargo Liner")));
+
+        mockMvc.perform(get("/api/fit")
+                        .param("year", "2023")
+                        .param("make", "Tesla")
+                        .param("model", "Model Y")
+                        .param("trim", "7-Seat"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.layout.seats", contains(2, 3, 2)))
+                .andExpect(jsonPath("$.products[0].zones", contains("row1", "row2", "row3")))
+                .andExpect(jsonPath("$.products[*].name",
+                        contains("Full Cabin Set", "Front Row Mats", "Third Row Mat", "Cargo Liner")));
+    }
+
+    @Test
+    void fitForSingleRowTruckOffersOnlyFrontMats() throws Exception {
+        mockMvc.perform(get("/api/fit")
+                        .param("year", "2022")
+                        .param("make", "Ford")
+                        .param("model", "F-150")
+                        .param("trim", "Regular Cab"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.layout.tail").value("bed"))
+                .andExpect(jsonPath("$.products[*].name", contains("Front Row Mats")));
+    }
+
+    @Test
+    void searchUnderstandsShortYearsNicknamesAndTrims() throws Exception {
+        mockMvc.perform(get("/api/search").param("q", "crv 21"))
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].year").value(2021))
+                .andExpect(jsonPath("$[0].model").value("CR-V"));
+
+        mockMvc.perform(get("/api/search").param("q", "mx5"))
+                .andExpect(jsonPath("$[0].model").value("MX-5 Miata"));
+
+        mockMvc.perform(get("/api/search").param("q", "2022 f150 supercrew"))
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].trim").value("SuperCrew"));
+
+        // 17 characters without spaces, but not a VIN
+        mockMvc.perform(get("/api/search").param("q", "2022 hyundai tucson"))
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].model").value("Tucson"));
+    }
+
+    @Test
+    void searchByMakeShowsEveryModelBeforeOlderYears() throws Exception {
+        mockMvc.perform(get("/api/search").param("q", "honda"))
+                .andExpect(jsonPath("$", hasSize(8)))
+                .andExpect(jsonPath("$[*].model", hasItem("Accord")))
+                .andExpect(jsonPath("$[*].model", hasItem("Civic")))
+                .andExpect(jsonPath("$[*].model", hasItem("CR-V")))
+                .andExpect(jsonPath("$[*].model", hasItem("Odyssey")));
     }
 }
