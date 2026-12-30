@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Roadline Auto — Vehicle Floor Mat Selector</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <header class="site-header">
+        <div class="container header-inner">
+            <span class="brand">Roadline Auto</span>
+            <span class="tagline">Custom-Fit Floor Mats</span>
+        </div>
+    </header>
+
+    <main class="container main-content">
+        <!-- Screen 1: Vehicle Selector -->
+        <section id="selector-screen" class="card" aria-labelledby="selector-heading">
+            <h1 id="selector-heading" tabindex="-1">Find mats for your vehicle</h1>
+            <p class="subtitle">Choose your year, make, and model to check coverage.</p>
+
+            <form id="selector-form" class="stack" novalidate>
+                <div class="field">
+                    <label for="year-select">Year</label>
+                    <select id="year-select" name="year" disabled>
+                        <option value="">Select year</option>
+                    </select>
+                </div>
+
+                <div class="field">
+                    <label for="make-select">Make</label>
+                    <select id="make-select" name="make" disabled>
+                        <option value="">Select make</option>
+                    </select>
+                </div>
+
+                <div class="field">
+                    <label for="model-select">Model</label>
+                    <select id="model-select" name="model" disabled>
+                        <option value="">Select model</option>
+                    </select>
+                </div>
+
+                <div id="trim-group" class="field" hidden>
+                    <label for="trim-select">Trim or seating</label>
+                    <select id="trim-select" name="trim" disabled>
+                        <option value="">Select trim or seating</option>
+                    </select>
+                </div>
+
+                <p id="selector-loading" class="status-text" aria-live="polite" hidden></p>
+
+                <div id="selector-error" class="alert alert-error" role="alert" hidden>
+                    <p id="selector-error-text"></p>
+                    <button id="selector-retry-btn" type="button" class="btn btn-secondary">Try again</button>
+                </div>
+
+                <button id="check-fit-btn" type="submit" class="btn btn-primary" disabled>Check fit</button>
+            </form>
+
+            <p class="helper-row">
+                <a id="unlisted-link" href="#request" class="text-link">My vehicle isn't listed</a>
+            </p>
+        </section>
+
+        <!-- Screen 2: Covered Result -->
+        <section id="result-screen" class="card" aria-labelledby="result-heading" hidden>
+            <h2 id="result-heading" tabindex="-1">Floor mats for your vehicle</h2>
+
+            <div id="result-plate" class="plate" aria-label="Selected vehicle">
+                <span id="result-plate-year" class="plate-year"></span>
+                <div class="plate-body">
+                    <span id="result-plate-name" class="plate-name"></span>
+                    <span id="result-plate-trim" class="plate-trim" hidden></span>
+                </div>
+            </div>
+
+            <div id="product-list" class="product-grid"></div>
+
+            <div class="actions">
+                <button id="result-change-btn" type="button" class="btn btn-secondary">Change vehicle</button>
+            </div>
+        </section>
+
+        <!-- Screen 3: Not Covered / Unlisted Vehicle Request -->
+        <section id="request-screen" class="card" aria-labelledby="request-heading" hidden>
+            <h2 id="request-heading" tabindex="-1">Request this vehicle</h2>
+            <p id="request-subtitle" class="subtitle"></p>
+
+            <div id="request-plate" class="plate" aria-label="Selected vehicle" hidden>
+                <span id="request-plate-year" class="plate-year"></span>
+                <div class="plate-body">
+                    <span id="request-plate-name" class="plate-name"></span>
+                    <span id="request-plate-trim" class="plate-trim" hidden></span>
+                </div>
+            </div>
+
+            <div id="request-success" class="alert alert-success" role="status" aria-live="polite" hidden>
+                <p id="request-success-text"></p>
+            </div>
+
+            <form id="request-form" class="stack" novalidate>
+                <div id="unlisted-fields" class="stack" hidden>
+                    <div class="field">
+                        <label for="req-year">Year</label>
+                        <input id="req-year" name="year" type="text" inputmode="numeric" autocomplete="off" placeholder="e.g. 2024">
+                        <p id="error-year" class="field-error" role="alert" hidden></p>
+                    </div>
+
+                    <div class="field">
+                        <label for="req-make">Make</label>
+                        <input id="req-make" name="make" type="text" maxlength="60" autocomplete="off" placeholder="e.g. Mazda">
+                        <p id="error-make" class="field-error" role="alert" hidden></p>
+                    </div>
+
+                    <div class="field">
+                        <label for="req-model">Model</label>
+                        <input id="req-model" name="model" type="text" maxlength="80" autocomplete="off" placeholder="e.g. CX-50">
+                        <p id="error-model" class="field-error" role="alert" hidden></p>
+                    </div>
+
+                    <div class="field">
+                        <label for="req-trim">Trim or seating <span class="optional">(optional)</span></label>
+                        <input id="req-trim" name="trim" type="text" maxlength="80" autocomplete="off" placeholder="e.g. Hybrid">
+                        <p id="error-trim" class="field-error" role="alert" hidden></p>
+                    </div>
+                </div>
+
+                <div class="field">
+                    <label for="req-email">Email</label>
+                    <input id="req-email" name="email" type="email" maxlength="254" autocomplete="email" placeholder="you@example.com">
+                    <p id="error-email" class="field-error" role="alert" hidden></p>
+                </div>
+
+                <div id="request-error" class="alert alert-error" role="alert" hidden>
+                    <p id="request-error-text"></p>
+                </div>
+
+                <button id="notify-btn" type="submit" class="btn btn-primary">Notify me</button>
+            </form>
+
+            <div class="actions">
+                <button id="request-change-btn" type="button" class="btn btn-secondary">Change vehicle</button>
+            </div>
+        </section>
+    </main>
+
+    <script src="app.js"></script>
+</body>
+</html>
