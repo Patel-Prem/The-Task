@@ -97,6 +97,11 @@ The full list is in [`catalog.json`](src/main/resources/catalog.json).
 ### Remembering the vehicle
 - Only year, make, model and trim are saved in `localStorage` (`tuxmat.selectedVehicle`), never the email. The fit is checked again on return, so old results are never shown.
 
+### Cart
+- Each product has an **Add to cart** button, and the header shows the number of items. The cart page changes quantities, removes items and shows a subtotal.
+- The cart is saved in `localStorage` (`tuxmat.cart`) and survives a reload. Only the product code, vehicle and quantity are saved. Names and prices come from `/api/fit` each time, so an old cart never shows an old price.
+- **Start over** clears the vehicle but keeps the cart. One cart can hold mats for several vehicles.
+
 ### Accessibility
 - Everything works with a keyboard. Focus moves to the new screen's heading, or to the first field with an error, and status changes are announced to screen readers.
 - All animation, including the loader, is turned off for people who prefer reduced motion. The loading text still shows.
@@ -110,6 +115,7 @@ The full list is in [`catalog.json`](src/main/resources/catalog.json).
 
 - 23 sample vehicles, with sample products, prices and seat layouts. Sizes come from NHTSA's [Canadian Vehicle Specifications](https://vpic.nhtsa.dot.gov/api/) for one representative model year, stored in `catalog.json`. Truck bed lengths use the common box size for each cab. Body details are simplified illustrations, not blueprints.
 - The "not covered" examples are makes I didn't find in TuxMat's own selector in December 2026.
+- The cart has no checkout and stays in the browser it was made in.
 - Requests are saved, but no email is sent.
 - The default H2 file database is lost when a container restarts. Set `SPRING_DATASOURCE_URL` to PostgreSQL to keep requests.
 - `POST /api/requests` has no rate limiting or duplicate check.

@@ -5,8 +5,8 @@
     const ZONE_NAMES = { row1: "Front row", row2: "Second row", row3: "Third row", cargo: "Cargo area", trunk: "Trunk" };
     const priceFormatter = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 
-    const screens = { selector: $("selector-screen"), result: $("result-screen"), request: $("request-screen") };
-    const headings = { selector: $("selector-heading"), result: $("result-heading"), request: $("request-heading") };
+    const screens = { selector: $("selector-screen"), result: $("result-screen"), request: $("request-screen"), cart: $("cart-screen") };
+    const headings = { selector: $("selector-heading"), result: $("result-heading"), request: $("request-heading"), cart: $("cart-heading") };
     const selects = { year: $("year-select"), make: $("make-select"), model: $("model-select") };
     const requestFields = { year: $("req-year"), make: $("req-make"), model: $("req-model"), trim: $("req-trim"), email: $("req-email") };
 
@@ -146,6 +146,8 @@
             fillSelector(view.vehicle);
         } else if (view.screen === "result") {
             showResult(view.vehicle);
+        } else if (view.screen === "cart") {
+            showCart();
         } else {
             showRequest(view.vehicle, view.mode);
         }
@@ -713,7 +715,7 @@
     }
 
     function renderFit(vehicle, fit) {
-        const cards = fit.products.map((product) => productCard(product, fit.layout));
+        const cards = fit.products.map((product) => productCard(product, fit.layout, vehicle));
         let selectedZone = null;
 
         const selectZone = (zone) => {
@@ -758,15 +760,174 @@
         return art;
     }
 
-    function productCard(product, layout) {
+    function productCard(product, layout, vehicle) {
         const covers = joinWords(product.zones.map((zone) => ZONE_NAMES[zone].toLowerCase()));
+        const add = el("button", "btn btn-primary btn-small", "Add to cart");
+        add.type = "button";
+        add.setAttribute("aria-label", `Add to cart: ${product.name}`);
+        const inCart = el("span", "in-cart");
+        const showQuantity = () => {
+            const quantity = cart.find((item) => sameItem(item, { sku: product.sku, vehicle }))?.quantity || 0;
+            inCart.textContent = quantity ? `${quantity} in cart` : "";
+            add.disabled = quantity >= MAX_QUANTITY;
+        };
+        add.addEventListener("click", () => {
+            addToCart(product, vehicle);
+            showQuantity();
+        });
+        showQuantity();
         return el("li", "product",
             productArt(product, layout),
             el("div", "product-top",
                 el("h3", "", product.name),
                 el("span", "product-price", priceFormatter.format(product.price))),
             el("p", "", product.description),
-            el("p", "product-zones", `Covers the ${covers}`));
+            el("p", "product-zones", `Covers the ${covers}`),
+            el("div", "product-actions", add, inCart));
+    }
+
+    /* ---------- Cart ----------
+       Only the product code, vehicle and quantity are saved. Names and prices always come from the
+       server, so a cart opened next week never shows an old price. */
+
+    const CART_KEY = "tuxmat.cart";
+    const MAX_QUANTITY = 10;
+    let cart = readCart();
+    let cartRun = 0;
+
+    function readCart() {
+        try {
+            const saved = JSON.parse(localStorage.getItem(CART_KEY));
+            if (!Array.isArray(saved)) return [];
+            return saved
+                .filter((item) => item && typeof item.sku === "string" && item.vehicle?.model
+                    && Number.isInteger(item.quantity) && item.quantity > 0)
+                .map((item) => ({
+                    sku: item.sku,
+                    vehicle: toVehicle(item.vehicle),
+                    quantity: Math.min(item.quantity, MAX_QUANTITY)
+                }));
+        } catch {
+            return [];
+        }
+    }
+
+    function saveCart() {
+        try {
+            localStorage.setItem(CART_KEY, JSON.stringify(cart));
+        } catch {
+            // Storage blocked or full: the cart still works until the page is closed
+        }
+        showCartCount();
+    }
+
+    function sameItem(a, b) {
+        return a.sku === b.sku && vehicleName(a.vehicle) === vehicleName(b.vehicle);
+    }
+
+    function cartCount() {
+        return cart.reduce((sum, item) => sum + item.quantity, 0);
+    }
+
+    function countLabel(count) {
+        return `${count} ${count === 1 ? "item" : "items"}`;
+    }
+
+    function showCartCount() {
+        const count = cartCount();
+        $("cart-count").textContent = count;
+        $("cart-count").hidden = count === 0;
+        $("cart-btn").setAttribute("aria-label", `Cart, ${countLabel(count)}`);
+    }
+
+    function addToCart(product, vehicle) {
+        const entry = { sku: product.sku, vehicle: toVehicle(vehicle), quantity: 1 };
+        const existing = cart.find((item) => sameItem(item, entry));
+        if (existing) {
+            existing.quantity = Math.min(existing.quantity + 1, MAX_QUANTITY);
+        } else {
+            cart.push(entry);
+        }
+        saveCart();
+        $("cart-status").textContent = `${product.name} added. ${countLabel(cartCount())} in your cart.`;
+    }
+
+    async function showCart() {
+        const run = ++cartRun;
+        $("cart-error").hidden = true;
+        $("cart-body").hidden = true;
+        $("cart-empty").hidden = cart.length > 0;
+        if (cart.length === 0) return;
+        try {
+            const fits = await withLoader("Opening your cart", Promise.all(cart.map((item) =>
+                getFit(item.vehicle).catch((error) => {
+                    if (error.status === 400) return { products: [] };
+                    throw error;
+                }))));
+            if (run !== cartRun || view.screen !== "cart") return;
+
+            const lines = cart.map((item, index) => ({
+                item,
+                layout: fits[index].layout,
+                product: fits[index].products.find((product) => product.sku === item.sku)
+            }));
+            const available = lines.filter((line) => line.product);
+            $("cart-notice").textContent = available.length < lines.length
+                ? "Some items are no longer sold for your vehicle, so we removed them."
+                : "";
+            if (available.length < lines.length) {
+                cart = available.map((line) => line.item);
+                saveCart();
+            }
+            const subtotal = available.reduce((sum, { item, product }) => sum + item.quantity * Math.round(product.price * 100), 0) / 100;
+            $("cart-list").replaceChildren(...available.map(cartLine));
+            $("cart-subtotal").textContent = priceFormatter.format(subtotal);
+            $("cart-body").hidden = available.length === 0;
+            $("cart-empty").hidden = available.length > 0;
+        } catch {
+            if (run === cartRun && view.screen === "cart") $("cart-error").hidden = false;
+        }
+    }
+
+    function cartLine({ item, layout, product }) {
+        const name = `${product.name} for ${vehicleName(item.vehicle)}`;
+        const control = (action, text, label, change) => {
+            const button = el("button", action === "remove" ? "btn btn-quiet" : "btn btn-step", text);
+            button.type = "button";
+            button.dataset.action = action;
+            button.setAttribute("aria-label", `${label}: ${name}`);
+            button.addEventListener("click", () => change(button));
+            return button;
+        };
+        const changeQuantity = (step) => async () => {
+            const index = cart.indexOf(item);
+            item.quantity += step;
+            saveCart();
+            await showCart();
+            $("cart-status").textContent = `${product.name}: ${item.quantity}. Subtotal ${$("cart-subtotal").textContent}.`;
+            // The list was redrawn, so put the focus back on the button that was used
+            const row = $("cart-list").children[index];
+            const used = row?.querySelector(`[data-action="${step > 0 ? "more" : "fewer"}"]`);
+            (used?.disabled ? row.querySelector(`[data-action="${step > 0 ? "fewer" : "more"}"]`) : used)?.focus();
+        };
+        const fewer = control("fewer", "−", "One fewer", changeQuantity(-1));
+        fewer.disabled = item.quantity <= 1;
+        const more = control("more", "+", "One more", changeQuantity(1));
+        more.disabled = item.quantity >= MAX_QUANTITY;
+        const remove = control("remove", "Remove", "Remove", async () => {
+            cart = cart.filter((other) => other !== item);
+            saveCart();
+            await showCart();
+            $("cart-status").textContent = `${product.name} removed. ${countLabel(cartCount())} in your cart.`;
+            headings.cart.focus();
+        });
+        return el("li", "product",
+            productArt(product, layout),
+            el("div", "product-top",
+                el("h2", "", product.name),
+                el("span", "product-price", priceFormatter.format(product.price * item.quantity))),
+            el("p", "", vehicleName(item.vehicle)),
+            el("div", "product-actions", el("span", "stepper", fewer, el("span", "quantity", String(item.quantity)), more), remove));
     }
 
     /* ---------- Request a vehicle ---------- */
@@ -917,6 +1078,18 @@
         event.preventDefault();
         if (view.screen !== "selector") goTo({ screen: "selector", vehicle: view.vehicle });
     });
+    $("cart-btn").addEventListener("click", () => {
+        if (view.screen !== "cart") goTo({ screen: "cart", vehicle: view.vehicle });
+    });
+    $("cart-retry-btn").addEventListener("click", showCart);
+    $("cart-find-btn").addEventListener("click", () => goTo({ screen: "selector", vehicle: view.vehicle }));
+    window.addEventListener("storage", (event) => {
+        // The cart was changed in another tab
+        if (event.key !== CART_KEY && event.key !== null) return;
+        cart = readCart();
+        showCartCount();
+        if (view.screen === "cart") showCart();
+    });
     window.addEventListener("popstate", (event) => {
         if (!event.state?.screen) return;
         view = event.state;
@@ -951,6 +1124,7 @@
     loaderCar.classList.add("is-lit");
     $("loader-car").append(loaderCar);
 
+    showCartCount();
     start();
     // The deployed site shows its commit; a local run has none to show
     getJson("/api/version")

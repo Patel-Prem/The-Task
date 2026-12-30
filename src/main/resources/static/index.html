@@ -16,6 +16,8 @@
         <div class="container header-inner">
             <a id="home-link" class="brand" href="/">TuxMat</a>
             <span class="tagline">Custom-fit car mats</span>
+            <button id="cart-btn" type="button" class="cart-btn">Cart <span id="cart-count" class="cart-count" hidden></span></button>
+            <p id="cart-status" class="visually-hidden" role="status"></p>
         </div>
     </header>
 
@@ -168,6 +170,28 @@
                 </div>
 
                 <div id="request-cabin" class="request-cabin" aria-hidden="true"></div>
+            </div>
+        </section>
+
+        <!-- Screen 4: cart -->
+        <section id="cart-screen" class="container screen" aria-labelledby="cart-heading" hidden>
+            <nav class="step-nav" aria-label="Cart">
+                <button type="button" class="btn btn-quiet" data-action="back">Back</button>
+            </nav>
+            <h1 id="cart-heading" tabindex="-1">Your cart</h1>
+            <p id="cart-notice" class="status" role="status"></p>
+            <div id="cart-error" class="alert" role="alert" hidden>
+                <p>Couldn't load your cart. Your items are still saved. Check your connection and try again.</p>
+                <button id="cart-retry-btn" type="button" class="btn btn-quiet">Try again</button>
+            </div>
+            <div id="cart-empty" hidden>
+                <p class="lead">Nothing here yet. Choose your vehicle to see the mats that fit it.</p>
+                <button id="cart-find-btn" type="button" class="btn btn-primary">Find my mats</button>
+            </div>
+            <div id="cart-body" hidden>
+                <ul id="cart-list" class="cart-list"></ul>
+                <p class="cart-total">Subtotal <strong id="cart-subtotal"></strong></p>
+                <p class="hint">Sample prices in USD. This concept has no checkout.</p>
             </div>
         </section>
     </main>
