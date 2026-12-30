@@ -714,6 +714,89 @@
         }
     }
 
+    function zoneCaption(zone, products) {
+        const names = products.filter((product) => product.zones.includes(zone))
+            .map((product) => `${product.name} (${priceFormatter.format(product.price)})`);
+        return `${ZONE_NAMES[zone]}: ${joinWords(names)}`;
+    }
+
+    /* The 3D view and its library load only when someone opens it */
+    let cabin = null;
+
+    function closeCabin() {
+        cabin?.close();
+        cabin = null;
+    }
+
+    async function openInside(vehicle, fit, startZone) {
+        const dialog = $("inside-dialog");
+        const zones = fit.layout.seats.map((_, index) => `row${index + 1}`);
+        if (fit.layout.tail !== "bed") zones.push(fit.layout.tail);
+
+        // A new canvas each time, because closing the view gives its graphics memory back
+        const canvas = el("canvas", "inside-canvas");
+        canvas.tabIndex = 0;
+        canvas.setAttribute("role", "application");
+        canvas.setAttribute("aria-label", "Inside the car. Use the arrow keys to look around.");
+        $("inside-stage").replaceChildren(canvas);
+        $("inside-heading").textContent = `Inside your ${vehicleName(vehicle)}`;
+        $("inside-caption").textContent = "";
+        $("inside-zones").replaceChildren();
+        $("inside-status").textContent = "Loading the inside view…";
+        dialog.showModal();
+
+        closeCabin();
+        dialog.onclose = () => {
+            // The browser can report a close late, after the view was opened again
+            if (!dialog.open) closeCabin();
+        };
+
+        try {
+            const { openCabin } = await import("./inside.js");
+            if (!dialog.open || !canvas.isConnected) return;
+            cabin = openCabin(canvas, fit.layout, vehicle);
+        } catch {
+            if (!canvas.isConnected) return;
+            canvas.remove();
+            $("inside-status").textContent = "Couldn't show the inside view on this device or connection. The car map still shows where each mat goes.";
+            return;
+        }
+        $("inside-status").textContent = "";
+        // Fills the browser window. Real full screen is missing on many iPhones.
+        $("inside-dialog").classList.remove("is-large");
+        const expand = el("button", "inside-expand");
+        expand.type = "button";
+        expand.setAttribute("aria-label", "Larger view");
+        expand.setAttribute("aria-pressed", "false");
+        expand.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg>';
+        expand.addEventListener("click", () => {
+            expand.setAttribute("aria-pressed", String($("inside-dialog").classList.toggle("is-large")));
+        });
+        $("inside-stage").append(expand);
+        // A reminder on the picture itself, until the first drag or key press
+        const tip = el("span", "inside-tip", "Drag to look around");
+        tip.setAttribute("aria-hidden", "true");
+        $("inside-stage").append(tip);
+        for (const name of ["pointerdown", "keydown"]) canvas.addEventListener(name, () => tip.remove(), { once: true });
+
+        const names = { around: "360° view", pedals: "Pedals", ...ZONE_NAMES };
+        const show = (zone) => {
+            cabin.show(zone);
+            $("inside-caption").textContent = ZONE_NAMES[zone] ? zoneCaption(zone, fit.products) : cabin.controls;
+            [...$("inside-zones").children].forEach((button) => {
+                button.setAttribute("aria-pressed", String(button.dataset.zone === zone));
+            });
+        };
+        $("inside-zones").replaceChildren(...["around", "pedals", ...zones].map((zone) => {
+            const button = el("button", "inside-zone", names[zone]);
+            button.type = "button";
+            button.dataset.zone = zone;
+            button.addEventListener("click", () => show(zone));
+            return button;
+        }));
+        show(startZone || "around");
+    }
+
     function renderFit(vehicle, fit) {
         const cards = fit.products.map((product) => productCard(product, fit.layout, vehicle, fit.products));
         let selectedZone = null;
@@ -726,9 +809,7 @@
             fit.products.forEach((product, index) => {
                 cards[index].classList.toggle("is-match", product.zones.includes(selectedZone));
             });
-            const names = fit.products.filter((product) => product.zones.includes(selectedZone))
-                .map((product) => `${product.name} (${priceFormatter.format(product.price)})`);
-            $("cabin-caption").textContent = selectedZone ? `${ZONE_NAMES[selectedZone]}: ${joinWords(names)}` : "";
+            $("cabin-caption").textContent = selectedZone ? zoneCaption(selectedZone, fit.products) : "";
         };
 
         const map = drawCar(fit.layout, selectZone);
@@ -743,6 +824,7 @@
 
         const { length, width } = fit.layout.size;
         $("cabin-map").replaceChildren(map);
+        $("inside-btn").onclick = () => openInside(vehicle, fit, selectedZone);
         $("cabin-size").textContent = `${toFeet(length)} long, ${toFeet(width)} wide`;
         $("cabin-note").textContent = `${length} × ${width} cm. Drawn to scale, simplified.`;
         $("cabin-caption").textContent = "";
@@ -1157,6 +1239,7 @@
     window.addEventListener("popstate", (event) => {
         if (!event.state?.screen) return;
         $("cart-dialog").close();
+        $("inside-dialog").close();
         view = event.state;
         render(true);
     });

@@ -106,6 +106,7 @@
                 <div class="cabin-panel">
                     <h2>Choose a zone to see what fits it</h2>
                     <div id="cabin-map" role="group" aria-label="Cabin map, front of the vehicle at the top"></div>
+                    <button id="inside-btn" type="button" class="btn btn-primary btn-small inside-btn">Look inside</button>
                     <p id="cabin-size" class="cabin-size"></p>
                     <p id="cabin-note" class="cabin-note"></p>
                     <p id="cabin-caption" class="cabin-caption" role="status"></p>
@@ -198,6 +199,17 @@
             </div>
         </section>
     </main>
+
+    <!-- 3D view of the cabin; inside.js draws it -->
+    <dialog id="inside-dialog" class="dialog inside-dialog" aria-labelledby="inside-heading">
+        <h2 id="inside-heading"></h2>
+        <p id="inside-status" class="inside-status" role="status"></p>
+        <div id="inside-stage" class="inside-stage"></div>
+        <div id="inside-zones" class="inside-zones" role="group" aria-label="Choose where to look"></div>
+        <p id="inside-caption" class="inside-caption" role="status"></p>
+        <p class="hint">Drag or use the arrow keys to look around. Your car's real size, with simplified details.</p>
+        <form method="dialog"><button class="dialog-close" aria-label="Close"><span aria-hidden="true">×</span></button></form>
+    </dialog>
 
     <!-- Asked when the full set and separate mats for the same vehicle would both be in the cart -->
     <dialog id="cart-dialog" class="dialog" aria-labelledby="cart-dialog-heading" aria-describedby="cart-dialog-text">

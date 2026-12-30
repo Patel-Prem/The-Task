@@ -237,6 +237,25 @@ button.zone:hover { background: #34302a; }
 .dialog p { margin: 0; }
 .dialog-close { position: absolute; top: 10px; right: 10px; width: 44px; height: 44px; padding: 0; font: inherit; font-size: 1.8rem; line-height: 1; color: var(--black); background: none; border: 0; border-radius: 50%; cursor: pointer; }
 .dialog-close:hover { background: var(--sand); }
+.inside-btn { display: block; margin: 22px auto 0; }
+.inside-dialog { width: min(1120px, calc(100% - 24px)); max-height: calc(100dvh - 24px); padding: 24px; }
+.inside-stage { position: relative; height: min(60vh, 600px); border-radius: 10px; overflow: hidden; background: #eff0f1; }
+.inside-stage:empty { display: none; }
+.inside-dialog.is-large { display: flex; flex-direction: column; width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 14px; border-radius: 0; }
+.inside-dialog.is-large:not([open]) { display: none; }
+.inside-dialog.is-large .inside-stage { flex: 1 0 200px; height: auto; min-height: 0; }
+.inside-dialog.is-large .hint { display: none; }
+.inside-canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+.inside-expand { z-index: 1; position: absolute; top: 12px; right: 12px; width: 44px; height: 44px; padding: 10px; color: var(--white); background: rgba(20, 20, 20, 0.82); border: 0; border-radius: 4px; cursor: pointer; }
+.inside-expand svg { display: block; width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.inside-tip { position: absolute; left: 50%; bottom: 14px; padding: 8px 18px; font-size: 0.9rem; font-weight: 500; white-space: nowrap; color: var(--white); background: rgba(20, 20, 20, 0.72); border-radius: 20px; transform: translateX(-50%); pointer-events: none; }
+.inside-canvas:active { cursor: grabbing; }
+.inside-canvas:focus-visible { outline-offset: -4px; }
+.inside-zones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.inside-zone { min-height: 44px; padding: 8px 18px; font: inherit; font-weight: 500; color: var(--black); background: var(--white); border: 1px solid #8b8375; border-radius: 22px; cursor: pointer; }
+.inside-zone:hover { background: var(--sand); }
+.inside-zone[aria-pressed="true"] { background: var(--gold); border-color: var(--black); }
+.inside-dialog .inside-caption { margin: 12px 0 4px; font-weight: 500; }
 .dialog-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; margin-top: 24px; }
 
 .request-grid { display: grid; gap: 36px; }
@@ -265,7 +284,7 @@ button.zone:hover { background: #34302a; }
     .request-cabin { padding: 28px; border-radius: 18px; background: var(--black); }
 }
 
-@media (max-width: 480px) { .tagline { display: none; } .cart-btn { margin-left: auto; } }
+@media (max-width: 480px) { .tagline { display: none; } .cart-btn { margin-left: auto; } .inside-stage { height: 38vh; } }
 
 @media (max-height: 640px) { #loader-car { zoom: 0.55; } }
 
