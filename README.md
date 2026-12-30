@@ -59,7 +59,7 @@ docker run --rm -p 8080:8080 -e RENDER_GIT_COMMIT=abcdef1234567890 vehicle-fit-s
 | `GET /api/options` | Optional `year`, `make`, `model` query params. Returns the next list of choices as a JSON array (`[]` when no trim step is needed or vehicle is unknown). Returns `400` for out-of-order params or non-numeric `year`. |
 | `GET /api/search` | Query param `q`. Understands `2021 crv`, `crv 21`, `mx5` and `f150 supercrew`; ignores case, spaces and hyphens. `trim` is filled in when the text names one. At most 8 results; `[]` for blank, very short or VIN input. |
 | `POST /api/vin` | JSON body `{"vin": "..."}`. Accepts spaces and lowercase; calls NHTSA vPIC `DecodeVinValues` from the backend with a 4s timeout. Returns `COVERED`, `TRIM_REQUIRED`, `NOT_COVERED`, or `UNKNOWN`; `400` for invalid/undecodable VIN; `502` if vPIC is unavailable. Uses `POST` so VINs are not logged in URLs. |
-| `GET /api/fit` | Required `year`, `make`, `model` and optional `trim`. Returns `{"covered", "products", "layout"}`. `layout` holds the seats per row and what is behind them (`cargo`, `trunk` or `bed`); each product lists the `zones` it covers. Uncovered and unknown vehicles return `200` with `covered: false`; a missing or invalid trim, or a non-numeric year, returns `400`. |
+| `GET /api/fit` | Required `year`, `make`, `model` and optional `trim`. Returns `{"covered", "products", "layout"}`. `layout` holds the seats per row, what is behind them (`cargo`, `trunk` or `bed`), the body type and the real size in cm; each product lists the `zones` it covers. Uncovered and unknown vehicles return `200` with `covered: false`; a missing or invalid trim, or a non-numeric year, returns `400`. |
 | `POST /api/requests` | JSON body `{year, make, model, trim?, email}`. Validates with Bean Validation, saves via JPA, returns `201 {"id": ..., "message": "Request saved"}` or `400` with field-level messages. No endpoint lists saved emails. |
 | `GET /api/version` | Returns `{"version": "<7-char commit or local>"}`. |
 
@@ -89,7 +89,8 @@ The full list is in [`catalog.json`](src/main/resources/catalog.json).
 - **Start over** is separate. It clears the remembered vehicle, and Back undoes the move to the empty selector.
 
 ### My own ideas
-- **Cabin map.** The result screen draws the cabin from above using the chosen seating. Selecting a zone highlights the mats that fit it, and pointing at a product lights up the floor it covers. Zones are real buttons, so it works by keyboard and touch.
+- **Cabin map, drawn to scale.** The result screen draws the car from above using its real length, width, wheelbase and hood length, so a Miata looks small next to an F-150. Selecting a zone highlights the mats that fit it, and pointing at a product lights up the floor it covers. Zones are real buttons, so it works by keyboard and touch.
+- **The main page car follows the selection.** Picking a model or version redraws the car beside the form in its real shape and size, so customers see they have the right one before moving on. A vehicle that isn't covered shows empty mat outlines.
 - **Search that understands how people type**, and VIN lookup through the back end using NHTSA vPIC. VINs go in a `POST` body and are never stored or logged by this app.
 
 ### Remembering the vehicle
@@ -106,7 +107,7 @@ The full list is in [`catalog.json`](src/main/resources/catalog.json).
 
 ## Known Limits
 
-- 23 sample vehicles, with sample products, prices and seat layouts.
+- 23 sample vehicles, with sample products, prices and seat layouts. Sizes come from NHTSA's [Canadian Vehicle Specifications](https://vpic.nhtsa.dot.gov/api/) for one representative model year, stored in `catalog.json`. Truck bed lengths use the common box size for each cab. Body details are simplified illustrations, not blueprints.
 - The "not covered" examples are makes I didn't find in TuxMat's own selector in December 2026.
 - Requests are saved, but no email is sent.
 - The default H2 file database is lost when a container restarts. Set `SPRING_DATASOURCE_URL` to PostgreSQL to keep requests.

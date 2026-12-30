@@ -221,6 +221,7 @@
             }
             showTrims(trims, choice.trim);
             updateCurrentView({ vehicle: choice });
+            showSelectedCar(choice, trims);
             $("check-fit-btn").disabled = !choice.model || (trims.length > 0 && !choice.trim);
         } catch {
             if (run !== selectorRun) return;
@@ -243,6 +244,44 @@
             radio.checked = trim === selected;
             return el("label", "pill", radio, el("span", "", trim));
         }));
+    }
+
+    /* The car beside the form follows the selection. Until a version is chosen it previews the first one. */
+
+    let heroRun = 0;
+    let heroShown = "";
+
+    async function showSelectedCar(vehicle, trims) {
+        const run = ++heroRun;
+        let layout = SAMPLE_SUV;
+        let caption = "";
+        let state = "is-lit";
+        if (vehicle.model) {
+            try {
+                const fit = await getFit({ ...vehicle, trim: vehicle.trim || trims[0] || "" });
+                if (run !== heroRun) return;
+                if (fit.covered) {
+                    layout = fit.layout;
+                    caption = `${vehicleName(vehicle)}\n${toFeet(layout.size.length)} long, ${toFeet(layout.size.width)} wide`;
+                } else {
+                    layout = SAMPLE_SEDAN;
+                    caption = `${vehicleName(vehicle)}\nNot covered yet`;
+                    state = "is-empty";
+                }
+            } catch {
+                if (run !== heroRun) return;
+                // Only a picture: keep the sample car, the form reports real problems
+            }
+        }
+
+        $("hero-caption").textContent = caption;
+        $("hero-cabin").classList.toggle("has-vehicle", Boolean(caption));
+        const drawing = state + JSON.stringify(layout);
+        if (drawing === heroShown) return;
+        heroShown = drawing;
+        const car = drawCar(layout);
+        car.classList.add(state);
+        $("hero-car").replaceChildren(car);
     }
 
     async function submitSelector(event) {
@@ -444,18 +483,119 @@
             : { year, make: "", model: make, trim: "" };
     }
 
-    /* ---------- Cabin drawing ---------- */
+    /* ---------- Car drawing ----------
+       The outline is an SVG measured in centimetres, so every car is drawn to the same scale.
+       The zones on top are ordinary HTML buttons. */
+
+    const PX_PER_CM = 1.1;
+    const BODY_SHAPES = {
+        // Corner roundness at the front and rear, how far the nose narrows, and windshield depth, all in cm
+        sedan: { front: 62, rear: 50, taper: 9, glass: 52 },
+        suv: { front: 48, rear: 34, taper: 6, glass: 46 },
+        minivan: { front: 66, rear: 26, taper: 10, glass: 62 },
+        pickup: { front: 32, rear: 10, taper: 4, glass: 44 },
+        convertible: { front: 64, rear: 58, taper: 9, glass: 32 },
+        offroad: { front: 16, rear: 12, taper: 12, glass: 18 }
+    };
+    const DASH = 18;
+    // Stand-ins when no covered vehicle is selected, sized like a Honda CR-V and a Toyota Camry
+    const SAMPLE_SUV = { seats: [2, 3], tail: "cargo", body: "suv", size: { length: 459, width: 185, wheelbase: 266, frontOverhang: 91, hood: 114 } };
+    const SAMPLE_SEDAN = { seats: [2, 3], tail: "trunk", body: "sedan", size: { length: 489, width: 183, wheelbase: 283, frontOverhang: 98, hood: 139 } };
+    const SIDE = 17;
+
+    function svgEl(tag, attributes, ...children) {
+        const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+        Object.entries(attributes).forEach(([name, value]) => node.setAttribute(name, value));
+        node.append(...children);
+        return node;
+    }
+
+    function box(className, x, y, width, height, rx) {
+        return svgEl("rect", { class: className, x, y, width, height, rx });
+    }
+
+    function line(className, d) {
+        return svgEl("path", { class: className, d });
+    }
+
+    function carOutline({ seats, body, size }) {
+        const { length: L, width: W, wheelbase, frontOverhang, hood, bed } = size;
+        const shape = BODY_SHAPES[body];
+        const mid = W / 2;
+        const glassEnd = hood + shape.glass;
+        const cabinEnd = bed ? L - bed - 10 : L - 9;
+        const { front: f, rear: b, taper: t } = shape;
+        const shoulder = Math.max(f, frontOverhang - 34);
+
+        const parts = [];
+        [frontOverhang, frontOverhang + wheelbase].forEach((axle) => {
+            const poke = body === "offroad" ? 7 : 3;
+            parts.push(box("car-wheel", -poke, axle - 35, 26, 70, 6), box("car-wheel", W - 26 + poke, axle - 35, 26, 70, 6));
+        });
+        if (body === "offroad") parts.push(box("car-wheel", mid - 36, L - 6, 72, 18, 7));
+
+        parts.push(
+            line("car-mirror", `M4 ${hood + 14}L-13 ${hood + 18}q-5 2 -4 8l1 7q1 4 5 3L4 ${hood + 34}Z`),
+            line("car-mirror", `M${W - 4} ${hood + 14}L${W + 13} ${hood + 18}q5 2 4 8l-1 7q-1 4 -5 3L${W - 4} ${hood + 34}Z`),
+            line("car-body", `M${mid} 0C${W - f * 0.9} 0 ${W - t} ${f * 0.12} ${W - t} ${f}`
+                + `Q${W - t} ${shoulder} ${W} ${shoulder + 24}V${L - b}`
+                + `C${W} ${L - b * 0.2} ${W - b * 0.6} ${L} ${mid} ${L}`
+                + `C${b * 0.6} ${L} 0 ${L - b * 0.2} 0 ${L - b}V${shoulder + 24}`
+                + `Q${t} ${shoulder} ${t} ${f}C${t} ${f * 0.12} ${f * 0.9} 0 ${mid} 0Z`),
+            line("car-crease", `M${W * 0.27} ${hood - 6}Q${W * 0.24} ${hood * 0.5} ${W * 0.33} 16M${W * 0.73} ${hood - 6}Q${W * 0.76} ${hood * 0.5} ${W * 0.67} 16`)
+        );
+
+        if (body === "offroad") {
+            [14, W - 14 - 20].forEach((x) => parts.push(svgEl("circle", { class: "car-light", cx: x + 10, cy: 16, r: 8 })));
+            for (let i = -3; i <= 3; i++) parts.push(line("car-crease", `M${mid + i * 11} 6v14`));
+        } else {
+            const top = f * 0.42;
+            parts.push(
+                line("car-light", `M${t + 7} ${top + 22}Q${t + 8} ${top + 2} ${t + 32} ${top - 6}Q${t + 28} ${top + 12} ${t + 7} ${top + 22}Z`),
+                line("car-light", `M${W - t - 7} ${top + 22}Q${W - t - 8} ${top + 2} ${W - t - 32} ${top - 6}Q${W - t - 28} ${top + 12} ${W - t - 7} ${top + 22}Z`)
+            );
+        }
+
+        // Cut-away floor, windshield, dashboard and steering wheel
+        parts.push(
+            box("car-floor", SIDE - 6, hood + 8, W - 2 * (SIDE - 6), cabinEnd - hood - 8, Math.min(b, 34)),
+            line("car-glass", `M13 ${hood + 10}Q${mid} ${hood - 14} ${W - 13} ${hood + 10}L${W - 22} ${glassEnd}Q${mid} ${glassEnd - 12} 22 ${glassEnd}Z`),
+            box("car-dash", 20, glassEnd + 1, W - 40, 9, 4),
+            svgEl("ellipse", { class: "car-steering", cx: W * 0.31, cy: glassEnd + 11, rx: 17, ry: 6 })
+        );
+
+        // Door gaps: one door per side, or two when there is a second row and a long enough cabin
+        const doorStart = hood + 38;
+        const doorLength = Math.min(112, (cabinEnd - doorStart) * (seats.length > 1 ? 0.42 : 0.8));
+        const longCabin = seats.length > 1 && cabinEnd - doorStart > 210;
+        [0, 1, 2].slice(0, longCabin ? 3 : 2).forEach((i) => {
+            const y = doorStart + doorLength * i;
+            parts.push(line("car-crease", `M0 ${y}h${SIDE - 6}M${W} ${y}h-${SIDE - 6}`));
+        });
+
+        if (bed) {
+            parts.push(box("car-bed", 13, cabinEnd + 6, W - 26, bed - 6, 4));
+            for (let x = 26; x < W - 22; x += 14) parts.push(line("car-crease", `M${x} ${cabinEnd + 12}v${bed - 18}`));
+        }
+        const svg = svgEl("svg", { class: "car-outline", viewBox: `0 0 ${W} ${L}`, "aria-hidden": "true" }, ...parts);
+        return { svg, zonesTop: glassEnd + DASH, zonesBottom: L - cabinEnd + (bed ? 6 : 8) };
+    }
 
     function matRow(zone, seatCount) {
         // Front seats get one mat each; later rows are a single piece across the car
         const count = zone === "row1" ? Math.min(seatCount, 2) : 1;
         const isTail = zone === "cargo" || zone === "trunk";
-        return Array.from({ length: count }, () => el("span", isTail ? "mat mat-tail" : "mat"));
+        return Array.from({ length: count }, () =>
+            el("span", isTail ? "mat-slot is-tail" : "mat-slot", el("span", "mat")));
     }
 
     /** Draws the car from above. With onSelect the zones are real buttons; without it, it's only a picture. */
-    function drawCabin(layout, onSelect) {
-        const cabin = el("div", "cabin", el("div", "cabin-hood"), el("div", "cabin-glass"));
+    function drawCar(layout, onSelect) {
+        const { size, seats, tail, body } = layout;
+        const { svg, zonesTop, zonesBottom } = carOutline(layout);
+        const zones = el("div", "car-zones");
+        zones.style.inset = [zonesTop, SIDE, zonesBottom, SIDE].map((cm) => `${cm * PX_PER_CM}px`).join(" ");
+
         const addZone = (zone, seatCount) => {
             const node = el(onSelect ? "button" : "div", "zone", el("span", "zone-mats", ...matRow(zone, seatCount)));
             if (seatCount) {
@@ -468,15 +608,25 @@
                 node.append(el("span", "zone-label", ZONE_NAMES[zone]));
                 node.addEventListener("click", () => onSelect(zone));
             }
-            cabin.append(node);
+            zones.append(node);
         };
-        layout.seats.forEach((seatCount, index) => addZone(`row${index + 1}`, seatCount));
-        if (layout.tail === "bed") {
-            cabin.append(el("div", "zone zone-bed", el("span", "zone-label", "Truck bed")));
-        } else {
-            addZone(layout.tail, 0);
+        seats.forEach((seatCount, index) => addZone(`row${index + 1}`, seatCount));
+        if (tail !== "bed") addZone(tail, 0);
+
+        const car = el("div", `car car-${body}`, svg, zones);
+        car.style.width = `${size.width * PX_PER_CM}px`;
+        car.style.height = `${size.length * PX_PER_CM}px`;
+        if (size.bed) {
+            const label = el("span", "bed-label", "Truck bed");
+            label.style.height = `${size.bed * PX_PER_CM}px`;
+            if (onSelect) car.append(label);
         }
-        return cabin;
+        return car;
+    }
+
+    function toFeet(cm) {
+        const inches = Math.round(cm / 2.54);
+        return `${Math.floor(inches / 12)} ft ${inches % 12} in`;
     }
 
     /* ---------- Result ---------- */
@@ -531,7 +681,7 @@
             $("cabin-caption").textContent = selectedZone ? `${ZONE_NAMES[selectedZone]}: ${joinWords(names)}` : "";
         };
 
-        const map = drawCabin(fit.layout, selectZone);
+        const map = drawCar(fit.layout, selectZone);
         // Pointing at a product lights up the floor it protects
         cards.forEach((card, index) => {
             const light = (on) => map.querySelectorAll("button").forEach((button) => {
@@ -541,7 +691,10 @@
             card.addEventListener("mouseleave", () => light(false));
         });
 
+        const { length, width } = fit.layout.size;
         $("cabin-map").replaceChildren(map);
+        $("cabin-size").textContent = `${toFeet(length)} long, ${toFeet(width)} wide`;
+        $("cabin-note").textContent = `${length} × ${width} cm. Drawn to scale, simplified.`;
         $("cabin-caption").textContent = "";
         $("fit-note").textContent = vehicle.trim
             ? `Shaped for the ${vehicle.trim} ${vehicle.model}, not just any ${vehicle.model}.`
@@ -680,6 +833,7 @@
     });
     $("trim-options").addEventListener("change", (event) => {
         updateCurrentView({ vehicle: { ...view.vehicle, trim: event.target.value } });
+        showSelectedCar(view.vehicle, []);
         $("check-fit-btn").disabled = false;
     });
     $("selector-form").addEventListener("submit", submitSelector);
@@ -742,13 +896,9 @@
         render(false);
     }
 
-    const picture = { seats: [2, 3], tail: "cargo" };
-    const heroCabin = drawCabin(picture);
-    heroCabin.querySelectorAll(".zone").forEach((zone) => zone.classList.add("is-lit"));
-    $("hero-cabin").append(heroCabin);
-    const emptyCabin = drawCabin(picture);
-    emptyCabin.classList.add("is-empty");
-    $("request-cabin").append(emptyCabin);
+    const emptyCar = drawCar(SAMPLE_SEDAN);
+    emptyCar.classList.add("is-empty");
+    $("request-cabin").append(emptyCar);
 
     start();
     // The deployed site shows its commit; a local run has none to show

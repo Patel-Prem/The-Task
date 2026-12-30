@@ -5,7 +5,8 @@ import java.util.Map;
 
 /**
  * One catalog entry. {@code seats} lists the seats in each row, front to back; {@code seatsByTrim}
- * overrides it for trims with a different cabin. {@code tail} is "cargo", "trunk" or "bed".
+ * overrides it for trims with a different cabin, and {@code sizeByTrim} does the same for {@code size}.
+ * {@code tail} is "cargo", "trunk" or "bed".
  */
 public record Vehicle(
         String make,
@@ -17,13 +18,17 @@ public record Vehicle(
         boolean covered,
         List<Integer> seats,
         String tail,
-        Map<String, List<Integer>> seatsByTrim
+        Map<String, List<Integer>> seatsByTrim,
+        String body,
+        VehicleSize size,
+        Map<String, VehicleSize> sizeByTrim
 ) {
     public Vehicle {
         aliases = aliases == null ? List.of() : List.copyOf(aliases);
         trims = trims == null ? List.of() : List.copyOf(trims);
         seats = seats == null ? List.of() : List.copyOf(seats);
         seatsByTrim = seatsByTrim == null ? Map.of() : Map.copyOf(seatsByTrim);
+        sizeByTrim = sizeByTrim == null ? Map.of() : Map.copyOf(sizeByTrim);
     }
 
     public boolean includesYear(int year) {
@@ -31,7 +36,9 @@ public record Vehicle(
     }
 
     public CabinLayout layoutFor(String trim) {
-        List<Integer> rows = trim == null ? seats : seatsByTrim.getOrDefault(trim, seats);
-        return new CabinLayout(rows, tail);
+        if (trim == null) {
+            return new CabinLayout(seats, tail, body, size);
+        }
+        return new CabinLayout(seatsByTrim.getOrDefault(trim, seats), tail, body, sizeByTrim.getOrDefault(trim, size));
     }
 }

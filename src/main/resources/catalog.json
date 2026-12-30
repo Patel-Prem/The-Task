@@ -7,7 +7,9 @@
     "covered": true,
     "trims": ["Gas", "Hybrid"],
     "seats": [2, 3],
-    "tail": "cargo"
+    "tail": "cargo",
+    "body": "suv",
+    "size": { "length": 459, "width": 185, "wheelbase": 269, "frontOverhang": 92, "hood": 125 }
   },
   {
     "make": "Toyota",
@@ -16,7 +18,9 @@
     "yearTo": 2024,
     "covered": true,
     "seats": [2, 3],
-    "tail": "trunk"
+    "tail": "trunk",
+    "body": "sedan",
+    "size": { "length": 489, "width": 183, "wheelbase": 283, "frontOverhang": 98, "hood": 139 }
   },
   {
     "make": "Toyota",
@@ -25,7 +29,9 @@
     "yearTo": 2026,
     "covered": true,
     "seats": [2, 3],
-    "tail": "trunk"
+    "tail": "trunk",
+    "body": "sedan",
+    "size": { "length": 464, "width": 176, "wheelbase": 270, "frontOverhang": 94, "hood": 115 }
   },
   {
     "make": "Toyota",
@@ -38,7 +44,9 @@
     "tail": "cargo",
     "seatsByTrim": {
       "7-Seat": [2, 2, 3]
-    }
+    },
+    "body": "suv",
+    "size": { "length": 495, "width": 193, "wheelbase": 285, "frontOverhang": 99, "hood": 138 }
   },
   {
     "make": "Honda",
@@ -48,7 +56,9 @@
     "covered": true,
     "trims": ["Gas", "Hybrid"],
     "seats": [2, 3],
-    "tail": "cargo"
+    "tail": "cargo",
+    "body": "suv",
+    "size": { "length": 459, "width": 185, "wheelbase": 266, "frontOverhang": 91, "hood": 114 }
   },
   {
     "make": "Honda",
@@ -57,7 +67,9 @@
     "yearTo": 2026,
     "covered": true,
     "seats": [2, 3],
-    "tail": "trunk"
+    "tail": "trunk",
+    "body": "sedan",
+    "size": { "length": 467, "width": 180, "wheelbase": 274, "frontOverhang": 93, "hood": 126 }
   },
   {
     "make": "Honda",
@@ -66,7 +78,9 @@
     "yearTo": 2026,
     "covered": true,
     "seats": [2, 3],
-    "tail": "trunk"
+    "tail": "trunk",
+    "body": "sedan",
+    "size": { "length": 488, "width": 191, "wheelbase": 283, "frontOverhang": 94, "hood": 134 }
   },
   {
     "make": "Honda",
@@ -79,7 +93,9 @@
     "tail": "cargo",
     "seatsByTrim": {
       "7-Seat": [2, 2, 3]
-    }
+    },
+    "body": "minivan",
+    "size": { "length": 521, "width": 200, "wheelbase": 300, "frontOverhang": 99, "hood": 106 }
   },
   {
     "make": "Ford",
@@ -92,6 +108,12 @@
     "tail": "bed",
     "seatsByTrim": {
       "Regular Cab": [3]
+    },
+    "body": "pickup",
+    "size": { "length": 584, "width": 203, "wheelbase": 369, "frontOverhang": 96, "hood": 133, "bed": 168 },
+    "sizeByTrim": {
+      "Regular Cab": { "length": 526, "width": 203, "wheelbase": 312, "frontOverhang": 96, "hood": 133, "bed": 198 },
+      "SuperCab": { "length": 584, "width": 203, "wheelbase": 369, "frontOverhang": 96, "hood": 133, "bed": 198 }
     }
   },
   {
@@ -105,7 +127,9 @@
     "tail": "cargo",
     "seatsByTrim": {
       "7-Seat": [2, 3, 2]
-    }
+    },
+    "body": "suv",
+    "size": { "length": 475, "width": 192, "wheelbase": 289, "frontOverhang": 85, "hood": 122 }
   },
   {
     "make": "Tesla",
@@ -114,7 +138,9 @@
     "yearTo": 2026,
     "covered": true,
     "seats": [2, 3],
-    "tail": "trunk"
+    "tail": "trunk",
+    "body": "sedan",
+    "size": { "length": 469, "width": 185, "wheelbase": 288, "frontOverhang": 84, "hood": 117 }
   },
   {
     "make": "Subaru",
@@ -123,7 +149,9 @@
     "yearTo": 2025,
     "covered": true,
     "seats": [2, 3],
-    "tail": "cargo"
+    "tail": "cargo",
+    "body": "suv",
+    "size": { "length": 486, "width": 190, "wheelbase": 275, "frontOverhang": 101, "hood": 131 }
   },
   {
     "make": "Subaru",
@@ -132,7 +160,9 @@
     "yearTo": 2025,
     "covered": true,
     "seats": [2, 3],
-    "tail": "cargo"
+    "tail": "cargo",
+    "body": "suv",
+    "size": { "length": 463, "width": 182, "wheelbase": 267, "frontOverhang": 97, "hood": 123 }
   },
   {
     "make": "Mazda",
@@ -141,7 +171,9 @@
     "yearTo": 2025,
     "covered": true,
     "seats": [2, 3],
-    "tail": "cargo"
+    "tail": "cargo",
+    "body": "suv",
+    "size": { "length": 455, "width": 184, "wheelbase": 270, "frontOverhang": 96, "hood": 130 }
   },
   {
     "make": "Mazda",
@@ -151,7 +183,9 @@
     "covered": true,
     "aliases": ["MX-5", "Miata"],
     "seats": [2],
-    "tail": "trunk"
+    "tail": "trunk",
+    "body": "convertible",
+    "size": { "length": 391, "width": 173, "wheelbase": 231, "frontOverhang": 76, "hood": 148 }
   },
   {
     "make": "Hyundai",
@@ -161,7 +195,9 @@
     "covered": true,
     "trims": ["Gas", "Hybrid"],
     "seats": [2, 3],
-    "tail": "cargo"
+    "tail": "cargo",
+    "body": "suv",
+    "size": { "length": 463, "width": 186, "wheelbase": 276, "frontOverhang": 89, "hood": 119 }
   },
   {
     "make": "Kia",
@@ -174,7 +210,9 @@
     "tail": "cargo",
     "seatsByTrim": {
       "7-Seat": [2, 2, 3]
-    }
+    },
+    "body": "suv",
+    "size": { "length": 500, "width": 199, "wheelbase": 290, "frontOverhang": 95, "hood": 130 }
   },
   {
     "make": "Jeep",
@@ -187,6 +225,11 @@
     "tail": "cargo",
     "seatsByTrim": {
       "2-Door": [2, 2]
+    },
+    "body": "offroad",
+    "size": { "length": 462, "width": 188, "wheelbase": 301, "frontOverhang": 74, "hood": 159 },
+    "sizeByTrim": {
+      "2-Door": { "length": 407, "width": 188, "wheelbase": 246, "frontOverhang": 74, "hood": 159 }
     }
   },
   {
@@ -201,7 +244,9 @@
     "tail": "cargo",
     "seatsByTrim": {
       "7-Seat": [2, 3, 2]
-    }
+    },
+    "body": "suv",
+    "size": { "length": 472, "width": 183, "wheelbase": 279, "frontOverhang": 91, "hood": 116 }
   },
   {
     "make": "Rivian",
@@ -210,7 +255,9 @@
     "yearTo": 2026,
     "covered": true,
     "seats": [2, 3],
-    "tail": "bed"
+    "tail": "bed",
+    "body": "pickup",
+    "size": { "length": 551, "width": 201, "wheelbase": 345, "frontOverhang": 90, "hood": 139, "bed": 137 }
   },
   {
     "make": "Smart",

@@ -293,4 +293,24 @@ class VehicleControllerTest {
                 .andExpect(jsonPath("$[*].model", hasItem("CR-V")))
                 .andExpect(jsonPath("$[*].model", hasItem("Odyssey")));
     }
+
+    @Test
+    void fitReturnsRealSizeForTheChosenVersion() throws Exception {
+        mockMvc.perform(get("/api/fit")
+                        .param("year", "2022")
+                        .param("make", "Jeep")
+                        .param("model", "Wrangler")
+                        .param("trim", "2-Door"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.layout.body").value("offroad"))
+                .andExpect(jsonPath("$.layout.size.length").value(407));
+
+        mockMvc.perform(get("/api/fit")
+                        .param("year", "2022")
+                        .param("make", "Jeep")
+                        .param("model", "Wrangler")
+                        .param("trim", "4-Door"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.layout.size.length").value(462));
+    }
 }
