@@ -38,7 +38,7 @@ public class VinClient {
                 return Optional.empty();
             }
 
-            VpicRow row = envelope.results().getFirst();
+            VpicRow row = envelope.results().get(0);
             Integer year = parseYear(row.modelYear());
             String make = clean(row.make());
             String model = clean(row.model());

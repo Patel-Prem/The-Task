@@ -4,11 +4,13 @@ A small vehicle selector web app for a car floor mat store. Customers pick their
 
 ## Stack
 
-- **Backend:** Java 21, Spring Boot `4.2.1` (Spring Web MVC, Jackson 3, Spring Data JPA, Bean Validation), Maven with wrapper (`mvnw` / `mvnw.cmd`)
+- **Backend:** Java 17+, Spring Boot `4.2.1` (Spring Web MVC, Jackson 3, Spring Data JPA, Bean Validation), Maven with wrapper (`mvnw` / `mvnw.cmd`)
 - **Database:** File-based H2 locally (`./data/vehiclefit`), switchable to PostgreSQL via environment variables
 - **Frontend:** Plain HTML, CSS, and JavaScript served from `src/main/resources/static/` (no build step)
 
 ## Setup & Running Locally
+
+You need JDK 17 or newer, or Docker.
 
 ### Run tests
 ```powershell

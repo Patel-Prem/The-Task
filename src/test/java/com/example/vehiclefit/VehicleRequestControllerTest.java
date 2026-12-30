@@ -55,12 +55,12 @@ class VehicleRequestControllerTest {
 
         List<VehicleRequest> saved = repository.findAll();
         assertThat(saved).hasSize(1);
-        assertThat(saved.getFirst().getYear()).isEqualTo(2024);
-        assertThat(saved.getFirst().getMake()).isEqualTo("Mazda");
-        assertThat(saved.getFirst().getModel()).isEqualTo("Miata");
-        assertThat(saved.getFirst().getTrim()).isNull();
-        assertThat(saved.getFirst().getEmail()).isEqualTo("alex@example.com");
-        assertThat(saved.getFirst().getCreatedAt()).isNotNull();
+        assertThat(saved.get(0).getYear()).isEqualTo(2024);
+        assertThat(saved.get(0).getMake()).isEqualTo("Mazda");
+        assertThat(saved.get(0).getModel()).isEqualTo("Miata");
+        assertThat(saved.get(0).getTrim()).isNull();
+        assertThat(saved.get(0).getEmail()).isEqualTo("alex@example.com");
+        assertThat(saved.get(0).getCreatedAt()).isNotNull();
     }
 
     @Test
@@ -82,7 +82,7 @@ class VehicleRequestControllerTest {
 
         List<VehicleRequest> saved = repository.findAll();
         assertThat(saved).hasSize(1);
-        assertThat(saved.getFirst().getTrim()).isEqualTo("Dual-Motor");
+        assertThat(saved.get(0).getTrim()).isEqualTo("Dual-Motor");
     }
 
     @Test
@@ -103,9 +103,9 @@ class VehicleRequestControllerTest {
 
         List<VehicleRequest> saved = repository.findAll();
         assertThat(saved).hasSize(1);
-        assertThat(saved.getFirst().getMake()).isEqualTo("Mazda");
-        assertThat(saved.getFirst().getModel()).isEqualTo("Miata");
-        assertThat(saved.getFirst().getEmail()).isEqualTo("alex@example.com");
+        assertThat(saved.get(0).getMake()).isEqualTo("Mazda");
+        assertThat(saved.get(0).getModel()).isEqualTo("Miata");
+        assertThat(saved.get(0).getEmail()).isEqualTo("alex@example.com");
     }
 
     @Test
