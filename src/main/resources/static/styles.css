@@ -216,6 +216,21 @@ a:focus-visible {
     margin-top: 20px;
 }
 
+/* Footer */
+.site-footer {
+    padding-top: 4px;
+    padding-bottom: 28px;
+    text-align: center;
+    font-size: 0.85rem;
+    color: var(--navy-soft);
+}
+
+.version-hash {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-weight: 700;
+    color: var(--navy);
+}
+
 /* Alerts & status */
 .status-text {
     margin: 0;

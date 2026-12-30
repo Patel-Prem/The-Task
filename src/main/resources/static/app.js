@@ -51,6 +51,7 @@
     const requestErrorText = document.getElementById("request-error-text");
     const notifyBtn = document.getElementById("notify-btn");
     const requestChangeBtn = document.getElementById("request-change-btn");
+    const appVersion = document.getElementById("app-version");
 
     const fieldErrors = {
         year: document.getElementById("error-year"),
@@ -551,7 +552,21 @@
     requestChangeBtn.addEventListener("click", () => showScreen("selector"));
     requestForm.addEventListener("submit", submitVehicleRequest);
 
+    async function loadVersion() {
+        try {
+            const response = await fetch("/api/version");
+            if (!response.ok) {
+                throw new Error("Could not load version.");
+            }
+            const data = await response.json();
+            appVersion.textContent = data.version || "local";
+        } catch {
+            appVersion.textContent = "unknown";
+        }
+    }
+
     // Initial load: do NOT move focus on first page load
     showScreen("selector", false);
     loadYears();
+    loadVersion();
 })();
