@@ -160,7 +160,7 @@
     /** Checks the fit, remembers the vehicle and opens the matching screen. Throws if the check fails. */
     async function openFit(vehicle) {
         const startedFrom = view;
-        const fit = await withLoader(`Laying out mats for your ${vehicleName(vehicle)}`, getFit(vehicle));
+        const fit = await withLoader("Laying out mats for your car", getFit(vehicle));
         if (view.screen !== startedFrom.screen || view.depth !== startedFrom.depth) return;
         saveVehicle(vehicle);
         updateCurrentView({ vehicle });
@@ -692,7 +692,7 @@
         $("result-error").hidden = true;
         $("cabin-map").classList.remove("is-laying");
         try {
-            const fit = await withLoader(`Laying out mats for your ${vehicleName(vehicle)}`, getFit(vehicle));
+            const fit = await withLoader("Laying out mats for your car", getFit(vehicle));
             if (run !== resultRun || view.screen !== "result") return;
             if (!fit.covered) {
                 updateCurrentView({ screen: "request", mode: "not-covered" });
