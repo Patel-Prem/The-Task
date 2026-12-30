@@ -158,13 +158,15 @@
     /** Checks the fit, remembers the vehicle and opens the matching screen. Throws if the check fails. */
     async function openFit(vehicle) {
         const startedFrom = view;
-        const fit = await getFit(vehicle);
+        const fit = await withLoader(`Laying out mats for your ${vehicleName(vehicle)}`, getFit(vehicle));
         if (view.screen !== startedFrom.screen || view.depth !== startedFrom.depth) return;
         saveVehicle(vehicle);
         updateCurrentView({ vehicle });
         goTo(fit.covered
             ? { screen: "result", vehicle }
             : { screen: "request", mode: "not-covered", vehicle });
+        // A fresh find lays the mats into the car once; going back shows them already in place
+        $("cabin-map").classList.toggle("is-laying", fit.covered);
     }
 
     /* ---------- Selector ---------- */
@@ -198,7 +200,7 @@
         $("selector-error").hidden = true;
         $("check-fit-btn").disabled = true;
         const slow = setTimeout(() => {
-            $("selector-status").textContent = "Loading vehicles…";
+            showBusy($("selector-status"), "Loading vehicles…");
         }, 300);
 
         try {
@@ -278,9 +280,11 @@
         $("hero-cabin").classList.toggle("has-vehicle", Boolean(caption));
         const drawing = state + JSON.stringify(layout);
         if (drawing === heroShown) return;
+        const isFirst = heroShown === "";
         heroShown = drawing;
         const car = drawCar(layout);
         car.classList.add(state);
+        $("hero-car").classList.toggle("is-laying", !isFirst && state === "is-lit");
         $("hero-car").replaceChildren(car);
     }
 
@@ -362,14 +366,22 @@
 
     async function runSearch(query) {
         const run = ++searchRun;
+        const slow = setTimeout(() => {
+            if (run === searchRun) showBusy($("smart-status"), "Searching…");
+        }, LOADER_DELAY);
         let results;
         try {
             results = await getJson(`/api/search?${new URLSearchParams({ q: query })}`);
         } catch {
-            if (run === searchRun) showSmartError("Search isn't responding. Use the lists below instead.");
+            if (run !== searchRun) return;
+            $("smart-status").textContent = "";
+            showSmartError("Search isn't responding. Use the lists below instead.");
             return;
+        } finally {
+            clearTimeout(slow);
         }
         if (run !== searchRun) return;
+        $("smart-status").textContent = "";
         closeSuggestions();
         if (results.length === 0) {
             $("smart-status").textContent = `No match for “${query}”. Check the spelling, or ask us to add it.`;
@@ -418,13 +430,11 @@
         if (button.disabled) return;
         button.disabled = true;
         clearSmartMessages();
-        $("smart-status").textContent = "Looking up your VIN…";
         const startedFrom = view;
         try {
-            const response = await postJson("/api/vin", { vin: smartInput.value.replace(/\s+/g, "") });
+            const response = await withLoader("Looking up your VIN", postJson("/api/vin", { vin: smartInput.value.replace(/\s+/g, "") }));
             const data = await response.json();
             if (view.screen !== startedFrom.screen || view.depth !== startedFrom.depth) return;
-            $("smart-status").textContent = "";
             if (!response.ok) {
                 showSmartError(data.message);
                 return;
@@ -438,7 +448,6 @@
                 await openFit(vehicle);
             }
         } catch {
-            $("smart-status").textContent = "";
             showSmartError("VIN lookup isn't responding. Use the lists below instead.");
         } finally {
             button.disabled = false;
@@ -586,7 +595,7 @@
         const count = zone === "row1" ? Math.min(seatCount, 2) : 1;
         const isTail = zone === "cargo" || zone === "trunk";
         return Array.from({ length: count }, () =>
-            el("span", isTail ? "mat-slot is-tail" : "mat-slot", el("span", "mat")));
+            el("span", isTail ? "mat-slot is-tail" : "mat-slot", el("span", "mat"), el("span", "roll")));
     }
 
     /** Draws the car from above. With onSelect the zones are real buttons; without it, it's only a picture. */
@@ -613,6 +622,9 @@
         seats.forEach((seatCount, index) => addZone(`row${index + 1}`, seatCount));
         if (tail !== "bed") addZone(tail, 0);
 
+        // Mats are laid one after another, front to back
+        zones.querySelectorAll(".mat-slot").forEach((slot, index) => slot.style.setProperty("--order", index));
+
         const car = el("div", `car car-${body}`, svg, zones);
         car.style.width = `${size.width * PX_PER_CM}px`;
         car.style.height = `${size.length * PX_PER_CM}px`;
@@ -629,6 +641,44 @@
         return `${Math.floor(inches / 12)} ft ${inches % 12} in`;
     }
 
+    /* ---------- Loader ----------
+       Mats unroll into the car, front to back. It appears only when an answer takes longer than
+       300 ms, and then stays long enough to be readable instead of flashing. */
+
+    const LOADER_DELAY = 300;
+    const LOADER_MINIMUM = 700;
+    let loaderRun = 0;
+
+    async function withLoader(message, promise) {
+        const run = ++loaderRun;
+        let shownAt = 0;
+        const timer = setTimeout(() => {
+            if (run !== loaderRun) return;
+            shownAt = Date.now();
+            $("loader-text").textContent = message;
+            $("loader").classList.add("is-active");
+        }, LOADER_DELAY);
+        try {
+            return await promise;
+        } finally {
+            clearTimeout(timer);
+            if (shownAt) {
+                await new Promise((resolve) => setTimeout(resolve, LOADER_MINIMUM - (Date.now() - shownAt)));
+            }
+            if (run === loaderRun) {
+                $("loader").classList.remove("is-active");
+                $("loader-text").textContent = "";
+            }
+        }
+    }
+
+    /** Small inline version for lists and search: three mats filling in turn. */
+    function showBusy(node, message) {
+        const mats = el("span", "mini-mats", el("span"), el("span"), el("span"));
+        mats.setAttribute("aria-hidden", "true");
+        node.replaceChildren(mats, message);
+    }
+
     /* ---------- Result ---------- */
 
     let resultRun = 0;
@@ -638,9 +688,9 @@
         headings.result.textContent = `Mats for your ${vehicleName(vehicle)}`;
         $("result-body").hidden = true;
         $("result-error").hidden = true;
-        $("result-status").textContent = "Loading your mats…";
+        $("cabin-map").classList.remove("is-laying");
         try {
-            const fit = await getFit(vehicle);
+            const fit = await withLoader(`Laying out mats for your ${vehicleName(vehicle)}`, getFit(vehicle));
             if (run !== resultRun || view.screen !== "result") return;
             if (!fit.covered) {
                 updateCurrentView({ screen: "request", mode: "not-covered" });
@@ -659,8 +709,6 @@
                 return;
             }
             $("result-error").hidden = false;
-        } finally {
-            if (run === resultRun) $("result-status").textContent = "";
         }
     }
 
@@ -899,6 +947,9 @@
     const emptyCar = drawCar(SAMPLE_SEDAN);
     emptyCar.classList.add("is-empty");
     $("request-cabin").append(emptyCar);
+    const loaderCar = drawCar(SAMPLE_SUV);
+    loaderCar.classList.add("is-lit");
+    $("loader-car").append(loaderCar);
 
     start();
     // The deployed site shows its commit; a local run has none to show

@@ -92,7 +92,6 @@
                 <button type="button" class="btn btn-quiet" data-action="restart">Start over</button>
             </nav>
             <h1 id="result-heading" tabindex="-1"></h1>
-            <p id="result-status" class="status" role="status"></p>
             <div id="result-error" class="alert" role="alert" hidden>
                 <p>Couldn't load the mats for this vehicle. Check your connection and try again.</p>
                 <button id="result-retry-btn" type="button" class="btn btn-quiet">Try again</button>
@@ -172,6 +171,11 @@
             </div>
         </section>
     </main>
+
+    <div id="loader" class="loader">
+        <div id="loader-car" aria-hidden="true"></div>
+        <p id="loader-text" role="status"></p>
+    </div>
 
     <footer class="site-footer">
         <div class="container footer-inner">

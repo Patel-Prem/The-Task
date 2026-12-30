@@ -122,7 +122,7 @@ input[aria-invalid="true"] { border: 2px solid var(--error); }
 .hero-cabin.has-vehicle { display: block; }
 .hero-caption { min-height: 3em; white-space: pre-line; margin-top: 18px; text-align: center; font-weight: 500; }
 
-/* Car: one to-scale drawing shared by the map, the hero and the request screen */
+/* Car: one to-scale drawing shared by the map, the hero, the request screen and the loader */
 .car { position: relative; margin: 0 auto; }
 .car-outline { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .car-body { fill: #2b2823; stroke: #a58c5a; stroke-width: 2; }
@@ -149,6 +149,7 @@ button.zone:hover { background: #34302a; }
 
 .mat-slot { position: relative; flex: 1; display: block; }
 .mat { display: block; height: 100%; border-radius: 6px; background: repeating-linear-gradient(0deg, #55504a 0 3px, #3d3934 3px 7px); box-shadow: inset 0 0 0 2px #6d675e; }
+.roll { display: none; }
 .zone[aria-pressed="true"] { background: #3d3424; }
 .zone[aria-pressed="true"] .zone-label { color: var(--gold); }
 .zone[aria-pressed="true"] .mat, .zone.is-lit .mat, .car.is-lit .mat {
@@ -156,6 +157,33 @@ button.zone:hover { background: #34302a; }
     box-shadow: inset 0 0 0 2px #f1d79f;
 }
 .car.is-empty .mat { background: none; box-shadow: none; border: 2px dashed #a39371; }
+
+/* Laying mats: each one unrolls towards the back of the car, pushed by its own roll */
+.is-laying .roll, .loader .roll {
+    position: absolute; left: -2px; right: -2px; top: 0; display: block; height: 9px; margin-top: -4px;
+    border-radius: 5px; background: linear-gradient(#fff0cc, #c39a50 45%, #7d5f27);
+}
+.is-laying .mat { animation: unroll 0.45s calc(var(--order) * 0.14s) ease-in-out both; }
+.is-laying .roll { animation: roll 0.45s calc(var(--order) * 0.14s) ease-in-out both; }
+@keyframes unroll { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
+@keyframes roll { 0% { top: 0; opacity: 1; } 85% { opacity: 1; } 100% { top: 100%; opacity: 0; } }
+
+.loader {
+    position: fixed; z-index: 20; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 26px;
+    padding: 20px; color: var(--white); background: var(--black); opacity: 0; pointer-events: none; transition: opacity 0.18s;
+}
+.loader.is-active { opacity: 1; pointer-events: auto; }
+.loader:not(.is-active) #loader-car { display: none; }
+.loader p { min-height: 1.5em; font-size: 1.1rem; font-weight: 500; text-align: center; }
+.loader .mat { animation: unroll-loop 2.6s calc(var(--order) * 0.26s) ease-in-out infinite both; }
+.loader .roll { animation: roll-loop 2.6s calc(var(--order) * 0.26s) ease-in-out infinite both; }
+@keyframes unroll-loop { 0% { clip-path: inset(0 0 100% 0); opacity: 1; } 20%, 82% { clip-path: inset(0); opacity: 1; } 92%, 100% { clip-path: inset(0); opacity: 0; } }
+@keyframes roll-loop { 0% { top: 0; opacity: 1; } 17% { opacity: 1; } 20%, 100% { top: 100%; opacity: 0; } }
+
+.mini-mats { display: inline-flex; gap: 4px; margin-right: 10px; vertical-align: -3px; }
+.mini-mats span { width: 11px; height: 17px; border-radius: 3px; background: repeating-linear-gradient(0deg, #d9b36c 0 2px, #b18a41 2px 4px); animation: unroll-loop 1.5s infinite both; }
+.mini-mats span:nth-child(2) { animation-delay: 0.18s; }
+.mini-mats span:nth-child(3) { animation-delay: 0.36s; }
 
 /* Result and request screens */
 .screen { padding-top: 14px; padding-bottom: 56px; }
@@ -205,6 +233,9 @@ button.zone:hover { background: #34302a; }
     .request-cabin { padding: 28px; border-radius: 18px; background: var(--black); }
 }
 
+@media (max-height: 640px) { #loader-car { zoom: 0.55; } }
+
 @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after { transition: none !important; }
+    *, *::before, *::after { transition: none !important; animation: none !important; }
+    .roll { display: none !important; }
 }

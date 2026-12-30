@@ -91,6 +91,7 @@ The full list is in [`catalog.json`](src/main/resources/catalog.json).
 ### My own ideas
 - **Cabin map, drawn to scale.** The result screen draws the car from above using its real length, width, wheelbase and hood length, so a Miata looks small next to an F-150. Selecting a zone highlights the mats that fit it, and pointing at a product lights up the floor it covers. Zones are real buttons, so it works by keyboard and touch.
 - **The main page car follows the selection.** Picking a model or version redraws the car beside the form in its real shape and size, so customers see they have the right one before moving on. A vehicle that isn't covered shows empty mat outlines.
+- **A loader that lays mats.** Gold mats unroll into the car row by row while an answer loads. It appears only after 300 ms, so fast answers are never held back. On a fresh result the mats unroll into the customer's own car once.
 - **Search that understands how people type**, and VIN lookup through the back end using NHTSA vPIC. VINs go in a `POST` body and are never stored or logged by this app.
 
 ### Remembering the vehicle
@@ -98,7 +99,7 @@ The full list is in [`catalog.json`](src/main/resources/catalog.json).
 
 ### Accessibility
 - Everything works with a keyboard. Focus moves to the new screen's heading, or to the first field with an error, and status changes are announced to screen readers.
-- Motion is limited to small colour changes and is turned off for people who prefer reduced motion.
+- All animation, including the loader, is turned off for people who prefer reduced motion. The loading text still shows.
 
 ### Code
 - The catalog is one JSON file loaded at startup. Products are worked out from the cabin layout, so seating really does change the result.
