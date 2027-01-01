@@ -1,4 +1,10 @@
-package com.example.vehiclefit;
+package com.example.vehiclefit.controller;
+import com.example.vehiclefit.validation.*;
+import com.example.vehiclefit.dto.*;
+import com.example.vehiclefit.model.*;
+
+import com.example.vehiclefit.repository.*;
+import com.example.vehiclefit.service.*;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.GetMapping;

@@ -1,4 +1,10 @@
-package com.example.vehiclefit;
+package com.example.vehiclefit.service;
+import com.example.vehiclefit.repository.*;
+import com.example.vehiclefit.controller.*;
+import com.example.vehiclefit.validation.*;
+import com.example.vehiclefit.dto.*;
+import com.example.vehiclefit.model.*;
+
 
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.HttpStatus;
@@ -117,7 +123,7 @@ public class CatalogService {
     }
 
     /** Sample products depend on the cabin: how many rows it has and what is behind them. */
-    static List<Product> productsFor(CabinLayout layout) {
+    public static List<Product> productsFor(CabinLayout layout) {
         int rowCount = layout.seats().size();
         List<String> rows = IntStream.rangeClosed(1, rowCount).mapToObj(i -> "row" + i).toList();
         List<Product> products = new ArrayList<>();
@@ -232,7 +238,7 @@ public class CatalogService {
                 .findFirst();
     }
 
-    static String normalizeKey(String value) {
+    public static String normalizeKey(String value) {
         if (value == null) {
             return "";
         }

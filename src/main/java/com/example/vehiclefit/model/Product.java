@@ -1,4 +1,9 @@
-package com.example.vehiclefit;
+package com.example.vehiclefit.model;
+import com.example.vehiclefit.repository.*;
+import com.example.vehiclefit.service.*;
+import com.example.vehiclefit.controller.*;
+import com.example.vehiclefit.validation.*;
+import com.example.vehiclefit.dto.*;
 
 import java.math.BigDecimal;
 import java.util.List;
